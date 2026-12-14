@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Find a table · DineSphere{% endblock %}
+{% block content %}
+<section class="reservation-stage shell">
+  <div class="reservation-aside">
+    <p class="eyebrow">AN EVENING IN THE MAKING</p>
+    <h1>Every good<br>night needs<br><em>a beginning.</em></h1>
+    <p>Choose a date, find a time, and leave the rest to the people around your table.</p>
+    <div class="reservation-art"><div class="reservation-orbit" aria-hidden="true"><span></span><b>✳</b></div><small>GOOD THINGS<br>ARE GATHERING</small></div>
+    <p class="aside-footnote">For groups over 12, please contact the restaurant directly. Reservations are request-based and confirmed when submitted.</p>
+  </div>
+  <div class="reservation-card">
+    <div class="reservation-card-head">
+      <span class="eyebrow">{{ restaurant_name|upper }} · RESERVATIONS</span>
+      <h2>Find your place.</h2>
+      <p>Tell us a little about the evening.</p>
+    </div>
+    <form class="form-stack" method="post" action="{{ url_for('site.reserve') }}" id="reservation-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-row">
+        <div class="field"><label for="reservation_date">Date</label><input id="reservation_date" name="reservation_date" type="date" min="{{ today }}" max="{{ last_day }}" required></div>
+        <div class="field"><label for="party_size">Guests</label><select id="party_size" name="party_size" required>{% for size in range(1, 13) %}<option value="{{ size }}" {% if size == 2 %}selected{% endif %}>{{ size }} {% if size == 1 %}guest{% else %}guests{% endif %}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label for="time">Dining time</label><select id="time" name="time" required><option value="" disabled selected>Choose a time</option>{% for time in slots %}<option value="{{ time }}">{{ time }}</option>{% endfor %}</select><span class="field-hint">Available nightly from 5:00 to 9:30 PM. Final availability is confirmed when you book.</span></div>
+      <div class="field"><label for="special_request">A note for the team <span class="optional-label">OPTIONAL</span></label><textarea id="special_request" name="special_request" rows="3" maxlength="400" placeholder="A celebration, a preference, or something we should know…"></textarea><span class="field-hint">Up to 400 characters. Please discuss urgent allergies directly with the restaurant.</span></div>
+      <button class="button button-primary form-submit" type="submit" id="booking-submit">Confirm this reservation <span aria-hidden="true">↗</span></button>
+      <p class="form-footnote">Your booking stays attached to your account. You can cancel it later from My visits.</p>
+    </form>
+  </div>
+</section>
+{% endblock %}

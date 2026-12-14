@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Your visits · DineSphere{% endblock %}
+{% block content %}
+<section class="page-intro shell">
+  <p class="eyebrow">YOUR PERSONAL LEDGER</p>
+  <h1>Good to see you,<br><em>{{ current_user.email.split('@')[0] }}.</em></h1>
+  <p>A quiet little home for the plans you’re looking forward to.</p>
+  <a class="button button-primary" href="{{ url_for('site.reserve') }}">Plan a new visit <span aria-hidden="true">↗</span></a>
+</section>
+<section class="dashboard-section shell">
+  <div class="dashboard-heading">
+    <div><p class="eyebrow">YOUR RESERVATIONS</p><h2>Moments on the horizon</h2></div>
+    <span class="record-count">{{ bookings|length }} {% if bookings|length == 1 %}visit{% else %}visits{% endif %}</span>
+  </div>
+  {% if bookings %}
+  <div class="booking-list">
+    {% for booking in bookings %}
+    <article class="booking-card {% if booking.status == 'cancelled' %}booking-cancelled{% endif %}">
+      <div class="booking-date">
+        <span>{{ booking.service_date.strftime('%b') }}</span>
+        <strong>{{ booking.service_date.strftime('%d') }}</strong>
+        <span>{{ booking.service_date.strftime('%a') }}</span>
+      </div>
+      <div class="booking-details">
+        <span class="status-label status-{{ booking.status }}">{{ booking.status }}</span>
+        <h3>{{ restaurant_name }}</h3>
+        <p>{{ booking.service_date.strftime('%A, %B %d, %Y') }} <span aria-hidden="true">·</span> {{ booking.service_time }}</p>
+        <p>{{ booking.party_size }} {% if booking.party_size == 1 %}guest{% else %}guests{% endif %} <span aria-hidden="true">·</span> <span class="confirmation">{{ booking.confirmation_code }}</span></p>
+        {% if booking.special_request %}<p class="special-note">Note: {{ booking.special_request }}</p>{% endif %}
+      </div>
+      {% if booking.status == 'confirmed' and booking.service_date >= today %}
+      <form method="post" action="{{ url_for('site.cancel_booking', reservation_id=booking.id) }}" class="booking-action" data-confirm="Cancel this reservation? This releases the table for another guest.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="quiet-button danger-button" type="submit">Cancel reservation</button>
+      </form>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-orbit" aria-hidden="true">✳</span>
+    <h3>No visits on the calendar yet.</h3>
+    <p>The best plans are the ones worth making. Choose a date and let the evening take shape.</p>
+    <a class="button button-primary" href="{{ url_for('site.reserve') }}">Find your table <span aria-hidden="true">↗</span></a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,1 @@
+{"routes":[{"path":"/","title":"DineSphere — Intelligent Restaurant Reservations"},{"path":"/signup","title":"Create account"},{"path":"/login","title":"Sign in"},{"path":"/dashboard","title":"Your reservations"},{"path":"/reserve","title":"Reserve a table"},{"path":"/admin","title":"Restaurant analytics"}]}

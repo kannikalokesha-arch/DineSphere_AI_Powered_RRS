@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'signup' %}Create your account{% else %}Sign in{% endif %} · DineSphere{% endblock %}
+{% block content %}
+<section class="auth-stage shell">
+  <div class="auth-story"><p class="eyebrow">A PLACE IN GOOD COMPANY</p><h1>{% if mode == 'signup' %}Let the evening<br><em>find its way.</em>{% else %}Your next evening<br><em>is waiting.</em>{% endif %}</h1><p>A private account keeps your reservations in one place, ready whenever plans take shape.</p><div class="auth-ornament" aria-hidden="true"><span></span><i></i><b>✳</b></div></div>
+  <div class="auth-card"><div class="auth-card-heading"><span class="eyebrow">{% if mode == 'signup' %}YOUR OWN LITTLE CORNER{% else %}GOOD TO HAVE YOU BACK{% endif %}</span><h2>{% if mode == 'signup' %}Create an account{% else %}Sign in to DineSphere{% endif %}</h2><p>{% if mode == 'signup' %}A few details, and the table is yours to plan.{% else %}Your next reservation is just around the corner.{% endif %}</p></div>
+    <form method="post" action="{% if mode == 'signup' %}{{ url_for('site.create_account') }}{% else %}{{ url_for('site.sign_in') }}{% endif %}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if mode == 'login' and next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" value="{{ email|default('') }}" maxlength="254" autocomplete="email" required autofocus></div>
+      <div class="field"><label for="password">Passphrase</label><input id="password" name="password" type="password" minlength="12" maxlength="128" autocomplete="{% if mode == 'signup' %}new-password{% else %}current-password{% endif %}" required>{% if mode == 'signup' %}<span class="field-hint">Use at least 12 characters. A longer phrase is even better.</span>{% endif %}</div>
+      {% if mode == 'signup' %}<div class="field"><label for="password_confirm">Confirm passphrase</label><input id="password_confirm" name="password_confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></div>{% endif %}
+      <button class="button button-primary form-submit" type="submit">{% if mode == 'signup' %}Create my account{% else %}Sign in securely{% endif %}<span aria-hidden="true">↗</span></button>
+    </form>
+    <p class="auth-switch">{% if mode == 'signup' %}Already have an account? <a href="{{ url_for('site.login') }}">Sign in</a>{% else %}New to DineSphere? <a href="{{ url_for('site.signup') }}">Create an account</a>{% endif %}</p>
+    <p class="privacy-note"><span aria-hidden="true">✳</span> Your account details stay private. We never put secrets or passwords in assistant conversations.</p>
+  </div>
+</section>
+{% endblock %}
