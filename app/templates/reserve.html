@@ -17,11 +17,13 @@
     </div>
     <form class="form-stack" method="post" action="{{ url_for('site.reserve') }}" id="reservation-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="request_key" value="{{ request_key }}">
       <div class="form-row">
         <div class="field"><label for="reservation_date">Date</label><input id="reservation_date" name="reservation_date" type="date" min="{{ today }}" max="{{ last_day }}" required></div>
         <div class="field"><label for="party_size">Guests</label><select id="party_size" name="party_size" required>{% for size in range(1, 13) %}<option value="{{ size }}" {% if size == 2 %}selected{% endif %}>{{ size }} {% if size == 1 %}guest{% else %}guests{% endif %}</option>{% endfor %}</select></div>
       </div>
-      <div class="field"><label for="time">Dining time</label><select id="time" name="time" required><option value="" disabled selected>Choose a time</option>{% for time in slots %}<option value="{{ time }}">{{ time }}</option>{% endfor %}</select><span class="field-hint">Available nightly from 5:00 to 9:30 PM. Final availability is confirmed when you book.</span></div>
+      <div class="field"><label for="time">Dining time</label><select id="time" name="time" required><option value="" disabled selected>Choose a time</option>{% for value, label in slots %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select><span class="field-hint">Available daily from 09:00 AM to 10:00 PM. Final availability is confirmed when you book.</span></div>
+      <div class="field"><label for="phone">Phone number</label><div class="form-row"><select id="country_code" name="country_code" aria-label="Country code"><option value="+91" selected>India (+91)</option><option value="+1">US / Canada (+1)</option><option value="+44">UK (+44)</option><option value="+61">Australia (+61)</option><option value="+971">UAE (+971)</option><option value="+65">Singapore (+65)</option></select><input id="phone" name="phone" type="tel" value="{{ current_user.phone|default('') }}" maxlength="15" autocomplete="tel-national" placeholder="9876543210" required></div></div>
       <div class="field"><label for="special_request">A note for the team <span class="optional-label">OPTIONAL</span></label><textarea id="special_request" name="special_request" rows="3" maxlength="400" placeholder="A celebration, a preference, or something we should know…"></textarea><span class="field-hint">Up to 400 characters. Please discuss urgent allergies directly with the restaurant.</span></div>
       <button class="button button-primary form-submit" type="submit" id="booking-submit">Confirm this reservation <span aria-hidden="true">↗</span></button>
       <p class="form-footnote">Your booking stays attached to your account. You can cancel it later from My visits.</p>

@@ -26,7 +26,9 @@ class User(UserMixin, db.Model):
     __tablename__ = "user"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False, index=True)
+    phone: Mapped[str] = mapped_column(String(24), nullable=False, default="")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default="guest", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
@@ -37,8 +39,18 @@ class User(UserMixin, db.Model):
     )
     __table_args__ = (CheckConstraint("role IN ('guest', 'admin')", name="ck_user_role"),)
 
-    def __init__(self, *, email: str, role: str = "guest", password_hash: str = "") -> None:
+    def __init__(
+        self,
+        *,
+        email: str,
+        role: str = "guest",
+        password_hash: str = "",
+        full_name: str = "",
+        phone: str = "",
+    ) -> None:
+        self.full_name = full_name
         self.email = email
+        self.phone = phone
         self.role = role
         self.password_hash = password_hash
 
@@ -78,6 +90,7 @@ class Reservation(db.Model):
     service_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     service_time: Mapped[str] = mapped_column(String(5), nullable=False)
     party_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    phone: Mapped[str] = mapped_column(String(24), nullable=False, default="")
     special_request: Mapped[str] = mapped_column(String(400), nullable=False, default="")
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="confirmed", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
@@ -97,6 +110,7 @@ class Reservation(db.Model):
         service_date: date,
         service_time: str,
         party_size: int,
+        phone: str = "",
         special_request: str = "",
         status: str = "confirmed",
     ) -> None:
@@ -106,5 +120,6 @@ class Reservation(db.Model):
         self.service_date = service_date
         self.service_time = service_time
         self.party_size = party_size
+        self.phone = phone
         self.special_request = special_request
         self.status = status

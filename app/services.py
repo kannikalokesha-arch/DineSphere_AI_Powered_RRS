@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import secrets
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -12,7 +13,26 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from app.extensions import db
 from app.models import Reservation, SlotInventory
 
-SLOT_TIMES = ("17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30")
+def _generate_slots(open_hour: int = 9, close_hour: int = 22, interval_minutes: int = 30) -> tuple[str, ...]:
+    slots: list[str] = []
+    minutes = open_hour * 60
+    end_minutes = close_hour * 60
+    while minutes <= end_minutes:
+        h, m = divmod(minutes, 60)
+        slots.append(f"{h:02d}:{m:02d}")
+        minutes += interval_minutes
+    return tuple(slots)
+
+
+def format_time_12h(time_24: str) -> str:
+    h_str, m_str = time_24.split(":", 1)
+    hour = int(h_str)
+    period = "AM" if hour < 12 else "PM"
+    hour_12 = hour % 12 or 12
+    return f"{hour_12:02d}:{m_str} {period}"
+
+
+SLOT_TIMES = _generate_slots(9, 22, 30)
 MAX_ADVANCE_DAYS = 120
 MAX_PARTY_SIZE = 12
 SLOT_CAPACITY = 32
@@ -33,6 +53,33 @@ def business_today() -> date:
     except (ValueError, KeyError):
         zone = ZoneInfo("UTC")
     return datetime.now(zone).date()
+
+
+_COUNTRY_CODES = {"+91", "+1", "+44", "+61", "+971", "+65"}
+
+
+def normalise_phone(raw_phone: str, country_code: str = "+91") -> str:
+    cleaned = raw_phone.strip()
+    if not cleaned:
+        raise ReservationError("Please enter a valid phone number.")
+    # Support legacy/test full international format "+CC NNNNN..." when country_code is not explicitly separated
+    if cleaned.startswith("+"):
+        match = re.match(r"^(\+\d{1,3})\s*(.+)$", cleaned)
+        if not match:
+            raise ReservationError("Please enter a valid phone number.")
+        country_code = match.group(1)
+        cleaned = match.group(2).strip()
+    if country_code not in _COUNTRY_CODES:
+        raise ReservationError("Please select a valid country code.")
+    if re.search(r"[A-Za-z]", cleaned) or not re.fullmatch(r"[\d\s().-]+", cleaned):
+        raise ReservationError("Phone number must contain digits only.")
+    digits = re.sub(r"\D", "", cleaned)
+    if country_code == "+91":
+        if len(digits) != 10:
+            raise ReservationError("Indian phone numbers (+91) must have exactly 10 digits.")
+    elif len(digits) < 7 or len(digits) > 15:
+        raise ReservationError("Please enter a valid national phone number (7 to 15 digits).")
+    return f"{country_code} {digits}"
 
 
 def validate_booking(raw_date: str, raw_time: str, raw_party_size: str, request_text: str) -> tuple[date, int]:
@@ -71,7 +118,8 @@ def _ensure_inventory_row(service_date: date, service_time: str) -> None:
 
 
 def create_reservation(*, user_id: int, service_date: date, service_time: str,
-                       party_size: int, request_key: str, special_request: str = "") -> Reservation:
+                       party_size: int, request_key: str, special_request: str = "",
+                       phone: str = "") -> Reservation:
     existing = Reservation.query.filter_by(user_id=user_id, request_key=request_key).first()
     if existing:
         return existing
@@ -91,7 +139,7 @@ def create_reservation(*, user_id: int, service_date: date, service_time: str,
     reservation = Reservation(
         confirmation_code=secrets.token_urlsafe(8), user_id=user_id,
         service_date=service_date, service_time=service_time,
-        party_size=party_size, special_request=special_request.strip(), status="confirmed",
+        party_size=party_size, phone=phone, special_request=special_request.strip(), status="confirmed",
         request_key=request_key,
     )
     db.session.add(reservation)

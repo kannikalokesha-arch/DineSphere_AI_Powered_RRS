@@ -3,7 +3,7 @@
 {% block content %}
 <section class="page-intro shell">
   <p class="eyebrow">YOUR PERSONAL LEDGER</p>
-  <h1>Good to see you,<br><em>{{ current_user.email.split('@')[0] }}.</em></h1>
+  <h1>Good to see you,<br><em>{{ current_user.full_name or 'Guest' }}.</em></h1>
   <p>A quiet little home for the plans you’re looking forward to.</p>
   <a class="button button-primary" href="{{ url_for('site.reserve') }}">Plan a new visit <span aria-hidden="true">↗</span></a>
 </section>

@@ -1,0 +1,221 @@
+DINESPHERE — MASTER PROJECT MODIFICATION AND EC2 DEPLOYMENT INSTRUCTIONS
+
+ROLE AND WORKING RULES
+You are modifying my EXISTING DineSphere restaurant reservation project. First inspect the complete repository and understand its current structure, framework, database, features, tests, configuration, and dependencies. Then make only the changes required by this specification.
+
+Do not create a completely new application, replace the project with a template, or perform an unnecessary redesign. Preserve the existing UI, customer experience, business logic, working features, and user data. Make targeted, maintainable changes. Do not claim that a task or test succeeded unless you actually performed and verified it.
+
+IMPORTANT: ABSOLUTELY FREE-ONLY REQUIREMENT
+The project, its dependencies, development workflow, deployment instructions, and optional integrations must use only genuinely free and open-source software or services that can be used without paying.
+
+Do NOT:
+- Recommend, install, configure, or depend on paid software, paid developer tools, paid hosting, paid plugins, paid extensions, subscriptions, commercial add-ons, or paid support.
+- Use free trials that later require payment, products that require a credit card or paid upgrade to function, or services with mandatory billing.
+- Add paid APIs, paid AI models, paid databases, paid monitoring, paid analytics, paid email/SMS services, paid authentication, paid storage, or paid CI/CD services.
+- Introduce a service merely because it is popular or convenient. Check that the required functionality is available without payment.
+- Enable a paid plan, create a subscription, activate billing, or ask me to purchase anything.
+- Replace a free existing feature with a paid third-party service.
+
+Prefer stable, actively maintained, free/open-source components that can be self-hosted on my own EC2 virtual machine. Examples for the intended stack are Python, Flask (if compatible with the existing application), Gunicorn, Nginx, SQLite, Ubuntu, and Certbot/Let's Encrypt. Verify compatibility with the actual project before changing dependencies.
+
+AI PROVIDERS — KEEP ONLY GEMINI AND GROQ
+Keep Google Gemini and Groq as the only supported external AI providers in the project. Remove other unused AI providers, SDKs, model integrations, API-key variables, provider configuration, and related dependencies after confirming they are not required elsewhere.
+
+Gemini and Groq integrations must be OPTIONAL. The core reservation application must start and work when neither API key is configured. Do not make an API call unless the relevant key exists and the user invokes an AI feature. Use only a genuinely available free allowance/free tier without mandatory billing. Do not enable paid usage, request billing activation, or silently switch to a paid model. If a provider requires payment, a paid plan, or billing activation for the intended operation, leave that AI feature disabled and explain the limitation. Do not claim that API usage is guaranteed to remain free; provider quotas and terms can change.
+
+Store any Gemini/Groq keys only in the server-side .env file. Never hardcode keys, expose them in frontend code, return them in API responses, or write them to logs. Do not include real keys in .env.example, documentation, screenshots, tests, or Git commits. Use clearly named placeholders in .env.example.
+
+CLOUD AND AWS RESPONSIBILITY — MANUAL USER ACTION ONLY
+My deployment target is a single AWS EC2 Ubuntu 24.04 virtual machine, without Docker. I will personally:
+- Create and manage my AWS account.
+- Review AWS pricing, Free Tier eligibility, quotas, and possible charges.
+- Launch the EC2 instance and choose its instance type and storage.
+- Create/download and protect my SSH key pair.
+- Configure the EC2 security group.
+- Connect to the VM using SSH.
+- Configure any Elastic IP, DNS/domain, and HTTPS steps I choose.
+- Manage AWS billing, budgets, and account security.
+- Run the deployment commands myself, following your documentation.
+
+You must NOT access my AWS account, ask for AWS credentials, create or launch AWS resources, change billing, provision infrastructure, create a domain, purchase anything, deploy automatically, or claim that deployment has happened. Do not ask me to share private keys, passwords, access tokens, or cloud credentials.
+
+Prepare the existing code and documentation so I can deploy it manually. Do not use Terraform, CloudFormation, CDK, Docker, or another infrastructure-provisioning system unless I explicitly request it. Do not add any automation that creates billable cloud resources.
+
+Important cost warning: software can be free while AWS infrastructure may still incur charges. Never promise that EC2, EBS storage, data transfer, public IPv4/Elastic IP use, or a domain will cost nothing. Do not choose an AWS resource on my behalf. Clearly tell me to review current AWS prices and Free Tier eligibility before I launch anything. Keep optional paid resources out of the design.
+
+TARGET ARCHITECTURE
+Prepare a simple, low-cost, single-machine deployment:
+- AWS EC2 running Ubuntu Server 24.04 LTS.
+- Python virtual environment for application dependencies.
+- Existing Flask application, if that is the framework already used.
+- Gunicorn as the production application server, if compatible.
+- Nginx as the reverse proxy and, where suitable, static file server.
+- SQLite as the only production database.
+- Persistent storage on the EC2 EBS volume.
+- systemd to run the application as a service and start it after reboot.
+- Optional HTTPS using Certbot and Let's Encrypt, without a paid certificate.
+
+Do not introduce Docker, Docker Compose, PostgreSQL, Redis, Caddy, Kubernetes, or other infrastructure that is not needed by the existing application. Remove Docker-specific files and instructions after verifying that the application no longer depends on them. Remove PostgreSQL, Redis, Caddy, and other unused infrastructure dependencies/configuration. Do not remove something still required by actual application code without first replacing that function safely.
+
+APPLICATION FEATURES TO PRESERVE
+Preserve and verify the existing features, including:
+- Customer-facing restaurant reservation interface.
+- Reservation date, time, and guest-count selection.
+- Availability checking and automatic table allocation.
+- Reservation review and an explicit customer confirmation step.
+- Unique booking/reference number.
+- Separate administrator login and protected admin dashboard.
+- Customer and reservation information management.
+- Reservation cancellation/management.
+- Database-backed dashboard analytics and charts.
+- Existing styling, animations, layouts, and responsive behavior.
+
+Do not fabricate features or redesign pages without a clear technical need. If a listed feature does not exist in the repository, report that accurately instead of pretending it does.
+
+DATABASE AND DATA SAFETY
+SQLite must be the only database used by the final deployment. Configure the database location through an environment variable such as DATABASE_PATH. Use a persistent location outside the Git checkout and static/temporary directories, for example /var/lib/dinesphere/restaurant.db.
+
+If the current project uses PostgreSQL or another database:
+1. Inspect the schema, relationships, migrations, and existing records.
+2. Create a safe backup before any conversion or migration.
+3. Implement and test a migration that preserves applicable tables, records, relationships, and important fields.
+4. Verify the migrated schema, record counts, relationships, and representative records.
+5. Keep the original backup until I have verified the converted data.
+6. Never automatically delete, reset, truncate, or overwrite an existing database.
+
+Use safe SQLite connection handling, sensible timeouts, transactions, and locking appropriate to the application's concurrency needs. Prevent two customers from receiving the same table for overlapping reservations. Consider SQLite WAL mode where appropriate and handle the database, -wal, and -shm files correctly. Do not copy only the main database file while active WAL data may exist; use SQLite's online backup mechanism or a properly quiesced service.
+
+Explain that SQLite is suitable for this simple single-EC2 deployment but is not intended as a multi-instance shared database. Do not add a paid database service to work around this limitation.
+
+CONFIGURATION AND SECRETS
+Use environment-based configuration. Include, where applicable:
+- SECRET_KEY
+- ADMIN_USERNAME
+- ADMIN_PASSWORD_HASH
+- DATABASE_PATH
+- GEMINI_API_KEY
+- GROQ_API_KEY
+- Any other genuinely necessary non-secret application settings.
+
+Use a strong secret key generated by the user on the server; never commit a real value. Use a secure password hash for the administrator password, not plaintext storage. Do not invent or insert credentials.
+
+Provide a safe .env.example with placeholders only. Ensure .env is ignored by Git. Also ignore database files, database backups, private keys, virtual environments, Python caches, logs, and other generated/local secret files. Keep .env.example tracked. If .env is already tracked, remove it from Git tracking without deleting the user's local file. Do not automatically rewrite Git history. Warn me to rotate any credential that may already have been exposed.
+
+Make sure the .env format works with the selected configuration loader and systemd EnvironmentFile. Explain how to handle special characters safely. Never print secret values in diagnostic output.
+
+SECURITY REQUIREMENTS
+Security is a primary requirement. Implement and verify, as appropriate to the existing application:
+- Production debug mode disabled.
+- Strong secret-key configuration and safe error pages.
+- Secure password hashing and administrator authentication.
+- Authorization checks on every protected admin endpoint, not just on dashboard page rendering.
+- CSRF protection for state-changing forms and requests.
+- Server-side validation and safe handling of user input.
+- Safe SQL parameterization/ORM usage; no SQL string interpolation with untrusted input.
+- Secure session cookie settings: HttpOnly, SameSite=Lax, and Secure when HTTPS is enabled.
+- Reasonable request/body size limits and safe upload handling if uploads exist.
+- No secrets, passwords, tokens, or unnecessary personal data in logs or error responses.
+- Correct proxy-header handling; trust only the local Nginx reverse proxy.
+- No unnecessary public listening ports.
+- A dedicated non-root Linux service account for the application.
+- Least-privilege file and directory permissions.
+- Dependency review and removal of unused or risky packages.
+
+Do not claim that security is guaranteed or that the application is vulnerability-free. Report what was checked and any remaining limitations.
+
+PRODUCTION SERVICE AND NETWORKING
+Configure Gunicorn to bind only to 127.0.0.1:8000, not to all public interfaces. Identify the real WSGI entry point from the repository; do not guess it. Provide a suitable Nginx reverse-proxy configuration with appropriate forwarded headers, static-file handling where appropriate, and a reasonable request-size limit.
+
+Create a systemd service file such as deploy/dinesphere.service. It should:
+- Run as a dedicated non-root service user.
+- Use the project's virtual environment.
+- Set the correct working directory.
+- Load environment values from the protected .env file.
+- Restart on failure with sensible limits.
+- Start at boot.
+- Send logs to the system journal.
+- Avoid exposing secrets in process arguments or logs.
+
+Document the EC2 security group configuration: SSH (22) restricted to my own current IP; HTTP (80) and HTTPS (443) open as appropriate; do not expose Gunicorn port 8000, database ports, or cache ports publicly. I will configure this myself in AWS.
+
+PERSISTENT STORAGE AND BACKUPS
+Use persistent EBS-backed storage. The default root EBS volume may be used when suitable; a separate data volume may be documented as an optional manual setup. Do not automatically partition, format, mount, or erase any disk. Never assume a device name. If documenting a separate volume, instruct me to identify the correct device carefully, check whether it already contains data, use UUID-based /etc/fstab entries, set ownership and permissions, and verify the mount before starting the app. Warn me that EBS deletion behavior depends on volume settings and instance termination choices.
+
+Provide commands and instructions for:
+- A safe SQLite backup using SQLite's backup mechanism.
+- A backup retention approach that uses free local tools and storage I already control.
+- Checking backup integrity.
+- Restoring from backup with the application stopped and a copy of the current DB retained.
+- Verifying the restored database before restarting the service.
+
+Do not silently upload backups to paid cloud storage or any third-party service.
+
+BEGINNER-FRIENDLY DOCUMENTATION
+Rewrite or add a clear README.md for a beginner using Windows PowerShell and Ubuntu over SSH. Label every command with the shell where it must run. Include:
+1. Project prerequisites and repository structure.
+2. What I must do manually in the AWS Console before connecting.
+3. How I connect from Windows PowerShell using my own SSH key.
+4. Ubuntu package installation for Python, venv, Git, and Nginx.
+5. How I clone or copy the repository.
+6. How I create and activate the virtual environment.
+7. How I install only required, free/open-source dependencies.
+8. How I create and protect the .env file and generate secrets/password hashes.
+9. How I create the service user and persistent database directory.
+10. How I initialize or migrate the database safely.
+11. How I configure and validate Gunicorn, systemd, and Nginx.
+12. How I start the service and test it over HTTP.
+13. Optional domain/DNS and free Let's Encrypt HTTPS steps.
+14. How I inspect logs, restart the service, and diagnose common errors.
+15. How I safely update the application and roll back.
+16. How I back up and restore SQLite.
+17. How I verify that secrets and database files are not staged for GitHub.
+18. How I can push the code to GitHub myself using my own account, without exposing secrets.
+
+Keep instructions accurate for Ubuntu 24.04 and Windows PowerShell. Clearly separate commands run on Windows from commands run on the EC2 Ubuntu server. Do not require paid deployment software, paid IDE extensions, or paid Git tools.
+
+GITHUB AND SOURCE-CONTROL SAFETY
+Do not push to GitHub or access my GitHub account. Prepare the repository and give me commands so I can push it manually. Before finishing, verify that .env, database files, backups, private keys, and other sensitive files are ignored and are not staged. Show safe verification commands, such as git status and git check-ignore, without displaying secret contents. Do not claim a file is protected merely because an ignore rule exists if it is already tracked.
+
+TESTING AND VERIFICATION
+Inspect and report the baseline test results before changes when possible. Then run the relevant checks after modifications:
+- Python syntax/compile checks.
+- Install dependencies in a clean virtual environment.
+- Full existing automated test suite.
+- Customer reservation workflow and explicit confirmation.
+- Availability and overlapping-reservation/table-allocation conflict handling.
+- Unique booking reference generation.
+- Admin login, logout, and unauthorized access protection.
+- CSRF checks for state-changing actions.
+- Reservation cancellation and management.
+- Analytics driven by actual database data.
+- Database initialization, persistence, backup, and restore behavior.
+- Application startup without Gemini or Groq keys.
+- Optional AI provider configuration without leaking secrets.
+- Confirmation that removed providers and unused infrastructure are no longer required.
+- Confirmation that Docker/PostgreSQL/Redis/Caddy are not required by the final deployment.
+- Nginx/systemd configuration validation where available.
+
+Run the tests; do not merely say they should pass. Report exact commands, actual results, test counts, failures, and anything not tested. Preserve existing passing tests where possible. If tests fail, diagnose and fix genuine regressions rather than hiding or deleting tests. Do not claim AWS deployment, live HTTPS, or EC2 smoke tests were completed unless you actually had authorized access and performed them. In this task, assume AWS deployment is my manual responsibility.
+
+SAFE UPDATE AND ROLLBACK
+Document a non-destructive update process: back up the database and configuration, fetch the intended code revision, install dependencies, run tests and any safe migration, restart the service, check health and logs, and roll back code/configuration if the update fails. Preserve .env and the database during updates. Never make a deployment command automatically erase or reset production data.
+
+FINAL RESPONSE REQUIRED
+When the work is complete, provide:
+- A concise summary of what you inspected and changed.
+- Files added, modified, and removed, with reasons.
+- The final project/deployment architecture.
+- Confirmation of which AI providers remain (Gemini and Groq only) and that both are optional.
+- Confirmation that paid tools/services were not added.
+- Dependencies removed and why.
+- Baseline and final test commands and exact results.
+- Data migration and preservation status, including any remaining risks.
+- Confirmation of .env/database/private-file Git ignore and tracking checks.
+- Beginner-friendly, ordered Windows PowerShell and EC2 Ubuntu commands.
+- Backup, restore, update, and rollback instructions.
+- What I must do manually in AWS.
+- Any AWS cost considerations and any feature that cannot be guaranteed free.
+- Anything incomplete, unverified, or requiring my manual action.
+
+FINAL NON-NEGOTIABLE RULES
+Do not purchase, subscribe, provision, or activate anything. Do not use paid tools, paid services, paid API plans, paid trials, or mandatory-billing products. Do not add infrastructure that is unnecessary for this single-EC2 application. Do not access my cloud account, GitHub account, or credentials. Do not expose secrets. Do not delete user data. Do not claim unperformed work. Keep the existing DineSphere application intact while making it suitable for simple, manual, non-Docker EC2 deployment using free/open-source software.

@@ -12,14 +12,14 @@ def _as_bool(name: str, default: bool = False) -> bool:
 
 
 def _database_url() -> str:
-    # The project-specific name lets a managed preview intentionally choose an
-    # isolated local database without ever touching a platform-shared DATABASE_URL.
-    url = (os.getenv("DINESPHERE_DATABASE_URL") or os.getenv("DATABASE_URL") or "sqlite:///dinesphere.db").strip()
-    if url.startswith("postgres://"):
-        return "postgresql+psycopg://" + url.removeprefix("postgres://")
-    if url.startswith("postgresql://") and "+psycopg" not in url.split(":", 1)[0]:
-        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
-    return url
+    # Explicit URLs (e.g. from test fixtures) take precedence.
+    explicit_url = (os.getenv("DINESPHERE_DATABASE_URL") or os.getenv("DATABASE_URL") or "").strip()
+    if explicit_url:
+        return explicit_url
+    db_path = (os.getenv("DATABASE_PATH") or "dinesphere.db").strip()
+    if db_path == ":memory:":
+        return "sqlite:///:memory:"
+    return f"sqlite:///{db_path}"
 
 
 class Config:
@@ -27,7 +27,7 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY")
     SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "connect_args": {"timeout": 30}}
     SESSION_COOKIE_NAME = "dinesphere_session"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")

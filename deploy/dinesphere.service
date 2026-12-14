@@ -1,0 +1,24 @@
+[Unit]
+Description=DineSphere Gunicorn Application Server
+After=network.target
+
+[Service]
+Type=simple
+User=dinesphere
+Group=dinesphere
+WorkingDirectory=/opt/dinesphere
+EnvironmentFile=/opt/dinesphere/.env
+ExecStart=/opt/dinesphere/.venv/bin/gunicorn --workers 2 --threads 4 --bind 127.0.0.1:8000 --access-logfile - --error-logfile - wsgi:app
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/dinesphere
+
+[Install]
+WantedBy=multi-user.target

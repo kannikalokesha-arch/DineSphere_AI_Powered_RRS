@@ -59,10 +59,13 @@
   const messages = document.querySelector('#chat-messages');
   const status = document.querySelector('#concierge-mode');
   const voiceButton = document.querySelector('#voice-button');
-  const readButton = document.querySelector('#read-reply');
+  const stopSpeakingButton = document.querySelector('#stop-speaking');
   const voiceNote = document.querySelector('#voice-note');
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-  let lastReply = '';
+  let voiceSessionActive = false;
+  let voiceState = 'IDLE'; // IDLE | GREETING | LISTENING | PROCESSING | SPEAKING | ERROR
+  let speechDebounceTimer = null;
+  let pendingTranscript = '';
 
   const setPanel = (opened) => {
     if (!panel) return;
@@ -110,9 +113,58 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The concierge is unavailable right now.');
       pending.textContent = data.reply;
-      lastReply = data.reply;
-      if (readButton && 'speechSynthesis' in window) readButton.disabled = false;
-      status.textContent = data.mode === 'demo' ? 'Concierge · demo mode' : `Concierge · ${data.mode}`;
+      status.textContent = data.mode === 'demo'
+        ? 'Concierge · demo mode'
+        : (data.mode === 'unavailable' ? 'Concierge · unavailable' : `Concierge · ${data.mode}`);
+
+      // Smart reservation autofill (only fills empty fields, never auto-submits)
+      if (data.booking_draft && bookingForm) {
+        const filled = [];
+        const map = {
+          reservation_date: '#reservation_date',
+          time: '#time',
+          party_size: '#party_size',
+          special_request: '#special_request',
+        };
+        Object.entries(map).forEach(([key, selector]) => {
+          const val = data.booking_draft[key];
+          const el = bookingForm.querySelector(selector);
+          if (val && el && !el.value) {
+            el.value = String(val);
+            filled.push(key.replace('_', ' '));
+          }
+        });
+        if (filled.length > 0) {
+          addMessage(`Populated form fields: ${filled.join(', ')}. Please review and confirm when ready.`, 'assistant');
+        }
+      }
+
+      // Two-way voice: speak aloud automatically when in an active voice session
+      if (voiceSessionActive && 'speechSynthesis' in window && data.reply) {
+        voiceState = 'SPEAKING';
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(data.reply);
+        utterance.lang = 'en-IN';
+        utterance.rate = 0.96;
+        utterance.onstart = () => {
+          status.textContent = 'Concierge · speaking';
+          if (stopSpeakingButton) { stopSpeakingButton.hidden = false; stopSpeakingButton.disabled = false; }
+        };
+        const doneSpeaking = () => {
+          if (stopSpeakingButton) { stopSpeakingButton.hidden = true; stopSpeakingButton.disabled = true; }
+          if (voiceSessionActive) {
+            window.setTimeout(() => startListening(), 150);
+          } else {
+            voiceState = 'IDLE';
+            status.textContent = `Concierge · ${data.mode}`;
+          }
+        };
+        utterance.onend = doneSpeaking;
+        utterance.onerror = doneSpeaking;
+        window.speechSynthesis.speak(utterance);
+      } else if (voiceSessionActive) {
+        window.setTimeout(() => startListening(), 150);
+      }
     } catch (_error) {
       pending.textContent = 'I could not reach the concierge just now. Please try again or visit the reservation page.';
       status.textContent = 'Concierge · ready';
@@ -124,56 +176,132 @@
   });
 
   if (!('speechSynthesis' in window)) {
-    if (readButton) readButton.disabled = true;
+    if (stopSpeakingButton) stopSpeakingButton.hidden = true;
     if (voiceNote) voiceNote.textContent = 'Voice input/output depends on your browser; typed chat is always available.';
   } else {
-    readButton?.addEventListener('click', () => {
-      if (!lastReply) return;
+    stopSpeakingButton?.addEventListener('click', () => {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(lastReply);
-      utterance.lang = 'en-IN';
-      utterance.rate = 0.94;
-      window.speechSynthesis.speak(utterance);
+      stopSpeakingButton.hidden = true;
+      stopSpeakingButton.disabled = true;
+      status.textContent = 'Concierge · ready';
     });
     if (voiceNote) voiceNote.textContent = 'Voice input/output uses browser speech services where available. Check your browser’s privacy settings.';
   }
 
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let startListening = () => {};
+  let stopVoiceSession = () => {};
+
   if (!SpeechRecognition) {
     if (voiceButton) voiceButton.disabled = true;
     if (voiceNote) voiceNote.textContent = 'Voice input is not available in this browser; you can still type to the concierge.';
   } else {
     const recognition = new SpeechRecognition();
     recognition.lang = 'en-IN';
-    recognition.interimResults = false;
+    recognition.interimResults = true;
+    recognition.continuous = false;
     recognition.maxAlternatives = 1;
-    voiceButton?.addEventListener('click', () => {
-      if (voiceButton.classList.contains('listening')) {
-        recognition.stop();
-        return;
-      }
+
+    stopVoiceSession = () => {
+      voiceSessionActive = false;
+      voiceState = 'IDLE';
+      if (speechDebounceTimer) { window.clearTimeout(speechDebounceTimer); speechDebounceTimer = null; }
+      pendingTranscript = '';
+      try { recognition.stop(); } catch (_e) {}
+      window.speechSynthesis?.cancel();
+      voiceButton?.classList.remove('listening');
+      voiceButton?.setAttribute('aria-label', 'Start voice conversation');
+      if (stopSpeakingButton) { stopSpeakingButton.hidden = true; stopSpeakingButton.disabled = true; }
+      status.textContent = 'Concierge · ready';
+      if (voiceNote) voiceNote.textContent = 'Voice mode stopped. Click the microphone to start again.';
+    };
+
+    startListening = () => {
+      if (!voiceSessionActive || voiceState === 'SPEAKING' || voiceState === 'PROCESSING') return;
+      voiceState = 'LISTENING';
+      pendingTranscript = '';
       try {
         recognition.start();
-        voiceButton.classList.add('listening');
-        voiceButton.setAttribute('aria-label', 'Stop voice input');
-        if (voiceNote) voiceNote.textContent = 'Listening. Your browser transcribes this audio; only the text is sent to DineSphere.';
+        voiceButton?.classList.add('listening');
+        voiceButton?.setAttribute('aria-label', 'End voice conversation');
+        status.textContent = 'Concierge · listening';
+        if (voiceNote) voiceNote.textContent = 'Listening. Speak naturally—your message sends automatically when you pause.';
       } catch (_error) {
-        if (voiceNote) voiceNote.textContent = 'Microphone is unavailable. Check browser permissions or type your question.';
+        // Ignore if recognition is already started
+      }
+    };
+
+    voiceButton?.addEventListener('click', () => {
+      if (voiceSessionActive) {
+        stopVoiceSession();
+        return;
+      }
+      voiceSessionActive = true;
+      const greetingText = messages?.querySelector('.chat-bubble.assistant')?.textContent?.trim()
+        || 'Good evening. I can guide you through booking a table or answer general questions.';
+      if ('speechSynthesis' in window) {
+        voiceState = 'GREETING';
+        window.speechSynthesis.cancel();
+        const greeting = new SpeechSynthesisUtterance(greetingText);
+        greeting.lang = 'en-IN';
+        greeting.rate = 0.96;
+        greeting.onstart = () => {
+          status.textContent = 'Concierge · speaking';
+          if (stopSpeakingButton) { stopSpeakingButton.hidden = false; stopSpeakingButton.disabled = false; }
+        };
+        const afterGreeting = () => {
+          if (stopSpeakingButton) { stopSpeakingButton.hidden = true; stopSpeakingButton.disabled = true; }
+          if (voiceSessionActive) startListening();
+        };
+        greeting.onend = afterGreeting;
+        greeting.onerror = afterGreeting;
+        window.speechSynthesis.speak(greeting);
+      } else {
+        startListening();
       }
     });
+
     recognition.addEventListener('result', (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript;
-      if (transcript && input) input.value = transcript.slice(0, 800);
-      input?.focus();
+      if (!voiceSessionActive || voiceState !== 'LISTENING') return;
+      let interim = '';
+      let finalChunk = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const text = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalChunk += text;
+        else interim += text;
+      }
+      if (finalChunk) pendingTranscript = `${pendingTranscript} ${finalChunk}`.trim();
+      const display = `${pendingTranscript} ${interim}`.trim();
+      if (input && display) input.value = display.slice(0, 800);
+
+      if (finalChunk && pendingTranscript) {
+        if (speechDebounceTimer) window.clearTimeout(speechDebounceTimer);
+        speechDebounceTimer = window.setTimeout(() => {
+          if (!voiceSessionActive || voiceState !== 'LISTENING' || !pendingTranscript) return;
+          voiceState = 'PROCESSING';
+          try { recognition.stop(); } catch (_e) {}
+          if (input) input.value = pendingTranscript.slice(0, 800);
+          pendingTranscript = '';
+          chatForm?.requestSubmit();
+        }, 700);
+      }
     });
+
     recognition.addEventListener('end', () => {
       voiceButton?.classList.remove('listening');
-      voiceButton?.setAttribute('aria-label', 'Speak a question');
+      if (voiceSessionActive && voiceState === 'LISTENING') {
+        window.setTimeout(() => startListening(), 200);
+      }
     });
+
     recognition.addEventListener('error', (event) => {
-      if (voiceNote) voiceNote.textContent = event.error === 'not-allowed'
-        ? 'Microphone access was not granted. You can type your question instead.'
-        : 'Voice input stopped. Your typed message can still be sent.';
+      if (event.error === 'not-allowed') {
+        voiceState = 'ERROR';
+        voiceSessionActive = false;
+        if (voiceNote) voiceNote.textContent = 'Microphone access was not granted. Enable microphone permission in your browser settings.';
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        if (voiceNote) voiceNote.textContent = 'Voice recognition paused. You can speak again or type your message.';
+      }
     });
   }
 })();

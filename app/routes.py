@@ -11,12 +11,12 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.concierge import concierge_reply
+from app.concierge import concierge_reply, extract_booking_draft
 from app.extensions import db, limiter
 from app.models import Reservation, User
 from app.services import (
     MAX_ADVANCE_DAYS, MAX_PARTY_SIZE, SLOT_TIMES, ReservationError,
-    SlotUnavailable, business_today, cancel_reservation, create_reservation, validate_booking,
+    SlotUnavailable, business_today, cancel_reservation, create_reservation, format_time_12h, normalise_phone, validate_booking,
 )
 
 site = Blueprint("site", __name__)
@@ -67,25 +67,35 @@ def signup():
 def create_account():
     if current_user.is_authenticated:
         return redirect(url_for("site.dashboard"))
+    full_name = " ".join(request.form.get("full_name", "").split())[:120]
     email_raw = request.form.get("email", "")[:320]
+    phone_raw = request.form.get("phone", "")[:24]
     password = request.form.get("password", "")
     password_confirm = request.form.get("password_confirm", "")
+    if not full_name:
+        flash("Please enter your full name.", "error")
+        return render_template("auth.html", mode="signup", full_name=full_name, email=email_raw, phone=phone_raw), 400
     try:
         email = _normalise_email(email_raw)
     except EmailNotValidError:
         flash("Please enter a valid email address and try again.", "error")
-        return render_template("auth.html", mode="signup", email=email_raw), 400
-    if len(password) < 12 or len(password) > 128:
-        flash("Choose a passphrase between 12 and 128 characters.", "error")
-        return render_template("auth.html", mode="signup", email=email), 400
+        return render_template("auth.html", mode="signup", full_name=full_name, email=email_raw, phone=phone_raw), 400
+    try:
+        phone = normalise_phone(phone_raw, request.form.get("country_code", "+91"))
+    except ReservationError as exc:
+        flash(str(exc), "error")
+        return render_template("auth.html", mode="signup", full_name=full_name, email=email, phone=phone_raw), 400
+    if len(password) < 4 or len(password) > 128:
+        flash("Choose a password between 4 and 128 characters.", "error")
+        return render_template("auth.html", mode="signup", full_name=full_name, email=email, phone=phone), 400
     if password != password_confirm:
-        flash("The passphrases do not match.", "error")
-        return render_template("auth.html", mode="signup", email=email), 400
+        flash("The passwords do not match.", "error")
+        return render_template("auth.html", mode="signup", full_name=full_name, email=email, phone=phone), 400
     if User.query.filter_by(email=email).first():
         # Avoid disclosing whether an email address already has an account.
         flash("We could not create an account with those details. Try signing in or use another email.", "error")
         return render_template("auth.html", mode="signup"), 400
-    guest = User(email=email, role="guest")
+    guest = User(email=email, role="guest", full_name=full_name, phone=phone)
     guest.set_password(password)
     db.session.add(guest)
     try:
@@ -121,7 +131,7 @@ def sign_in():
     user = User.query.filter_by(email=email).first() if email else None
     hash_ok = user.verify_password(password) if user else check_password_hash(_DUMMY_PASSWORD_HASH, password)
     if user is None or not hash_ok:
-        flash("Email or passphrase not recognised.", "error")
+        flash("Email or password not recognised.", "error")
         return render_template("auth.html", mode="login", email=email_raw,
                                next_url=_safe_internal_next(request.form.get("next"))), 401
     # Drop any attacker-controlled pre-auth session state before creating a fresh login.
@@ -158,7 +168,8 @@ def dashboard():
 @limiter.limit("10 per minute; 40 per day", methods=["POST"])
 def reserve():
     if request.method == "GET":
-        return render_template("reserve.html", slots=SLOT_TIMES,
+        slot_options = [(t, format_time_12h(t)) for t in SLOT_TIMES]
+        return render_template("reserve.html", slots=slot_options,
                                today=business_today().isoformat(),
                                last_day=(business_today() + timedelta(days=MAX_ADVANCE_DAYS)).isoformat(),
                                request_key=secrets.token_urlsafe(24))
@@ -171,6 +182,11 @@ def reserve():
         flash(f"Your table is confirmed. Confirmation {existing.confirmation_code}.", "success")
         return redirect(url_for("site.dashboard"))
     try:
+        phone_raw = request.form.get("phone", "")
+        country_code = request.form.get("country_code", "+91")
+        phone = normalise_phone(phone_raw, country_code) if phone_raw.strip() else (current_user.phone or "")
+        if not phone:
+            raise ReservationError("Please enter a valid phone number.")
         booking_date, party_size = validate_booking(
             request.form.get("reservation_date", ""),
             request.form.get("time", ""),
@@ -181,6 +197,7 @@ def reserve():
             user_id=current_user.id, service_date=booking_date,
             service_time=request.form.get("time", ""), party_size=party_size,
             special_request=request.form.get("special_request", ""), request_key=request_key,
+            phone=phone,
         )
     except SlotUnavailable as exc:
         flash(str(exc), "error")
@@ -198,7 +215,15 @@ def reserve():
         current_app.logger.warning("Reservation insert failed a database integrity check.")
         flash("We couldn't save that reservation. Please choose a time and try again.", "error")
         return redirect(url_for("site.reserve"))
-    flash(f"Your table is confirmed. Confirmation {booking.confirmation_code}.", "success")
+    flash(
+        f"Your table reservation has been confirmed! "
+        f"Booking reference: {booking.confirmation_code} · "
+        f"Date: {booking.service_date.strftime('%b %d, %Y')} · "
+        f"Time: {booking.service_time} · "
+        f"Guests: {booking.party_size} · "
+        f"Table: Assigned at dining room ({booking.party_size}-guest seating).",
+        "success",
+    )
     return redirect(url_for("site.dashboard"))
 
 
@@ -271,5 +296,7 @@ def concierge_api():
     message = payload.get("message")
     if not isinstance(message, str) or not message.strip() or len(message.strip()) > 800:
         return jsonify(error="Ask a question of 1–800 characters."), 400
-    answer, mode = concierge_reply(message.strip())
-    return jsonify(reply=answer, mode=mode)
+    guest_name = current_user.full_name if current_user.is_authenticated and current_user.full_name else ""
+    answer, mode = concierge_reply(message.strip(), guest_name=guest_name)
+    draft = extract_booking_draft(message.strip())
+    return jsonify(reply=answer, mode=mode, booking_draft=draft)

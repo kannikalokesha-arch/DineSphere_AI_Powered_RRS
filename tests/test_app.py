@@ -54,12 +54,13 @@ def sign_in(client, email: str, password: str = "a-long-passphrase-123"):
     return client.post("/login", data={"email": email, "password": password}, follow_redirects=False)
 
 
-def reserve(client, *, request_key: str, party: int, date_value: str, time: str = "19:00"):
+def reserve(client, *, request_key: str, party: int, date_value: str, time: str = "19:00", phone: str = "+1 555 234 5678"):
     return client.post("/reserve", data={
         "request_key": request_key,
         "reservation_date": date_value,
         "time": time,
         "party_size": str(party),
+        "phone": phone,
         "special_request": "Window seat if available",
     }, follow_redirects=False)
 
@@ -79,7 +80,9 @@ def test_home_health_and_security_headers(client):
 
 def test_signup_hashes_password_and_signs_in(client, app):
     response = client.post("/signup", data={
+        "full_name": "Guest User",
         "email": "Guest@Example.com",
+        "phone": "+1 555 234 5678",
         "password": "correct horse battery staple 29",
         "password_confirm": "correct horse battery staple 29",
     })
@@ -119,7 +122,8 @@ def test_csrf_is_required_for_state_changing_forms(tmp_path):
     rejected = csrf_client.post("/logout")
     assert rejected.status_code == 400
     accepted = csrf_client.post("/signup", data={
-        "csrf_token": token, "email": "csrf@example.com",
+        "csrf_token": token, "full_name": "CSRF User", "email": "csrf@example.com",
+        "phone": "+1 555 234 5678",
         "password": "another good passphrase 4839", "password_confirm": "another good passphrase 4839",
     })
     assert accepted.status_code == 302
@@ -226,7 +230,7 @@ def test_safe_redirect_rejects_external_next_and_login_failures_are_generic(clie
     assert page.status_code == 200
     fail = sign_in(client, "not-registered@example.com", "wrong passphrase 123456")
     assert fail.status_code == 401
-    assert b"Email or passphrase not recognised" in fail.data
+    assert b"Email or password not recognised" in fail.data
 
 
 def test_concierge_uses_local_fallback_and_validates_payload(client):
