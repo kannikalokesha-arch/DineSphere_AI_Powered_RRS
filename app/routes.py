@@ -200,6 +200,52 @@ def add_financial_record():
     if amount_cents <= 0:
         flash("Enter a positive amount.", "error")
         return redirect(url_for("site.admin_dashboard"))
+
+
+@site.post("/admin/reservations/<int:reservation_id>/edit")
+@login_required
+def admin_edit_reservation(reservation_id: int):
+    if not _is_admin():
+        return "<h1>Not found</h1>", 404
+    booking = Reservation.query.get_or_404(reservation_id)
+    try:
+        new_party = int(request.form.get("party_size", booking.party_size))
+    except ValueError:
+        new_party = booking.party_size
+    if not (1 <= new_party <= MAX_PARTY_SIZE):
+        flash(f"Party size must be between 1 and {MAX_PARTY_SIZE}.", "error")
+        return redirect(url_for("site.admin_dashboard"))
+    new_time = request.form.get("service_time", booking.service_time).strip()
+    if new_time not in SLOT_TIMES:
+        flash("Please choose a valid dining time.", "error")
+        return redirect(url_for("site.admin_dashboard"))
+    phone_raw = request.form.get("phone", "").strip()
+    if phone_raw:
+        try:
+            booking.phone = normalise_phone(phone_raw, request.form.get("country_code", "+91"))
+        except ReservationError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("site.admin_dashboard"))
+    booking.party_size = new_party
+    booking.service_time = new_time
+    db.session.commit()
+    flash(f"Updated reservation {booking.confirmation_code}.", "success")
+    return redirect(url_for("site.admin_dashboard"))
+
+
+@site.post("/admin/reservations/<int:reservation_id>/delete")
+@login_required
+def admin_delete_reservation(reservation_id: int):
+    if not _is_admin():
+        return "<h1>Not found</h1>", 404
+    booking = Reservation.query.get_or_404(reservation_id)
+    if booking.status == "confirmed":
+        cancel_reservation(booking, owner_id=None)
+    code = booking.confirmation_code
+    db.session.delete(booking)
+    db.session.commit()
+    flash(f"Deleted reservation {code}.", "success")
+    return redirect(url_for("site.admin_dashboard"))
     record_type = request.form.get("record_type", "sale").strip().lower()
     if record_type not in {"sale", "refund", "expense"}:
         record_type = "sale"
@@ -208,6 +254,52 @@ def add_financial_record():
     db.session.add(record)
     db.session.commit()
     flash("Financial record saved.", "success")
+    return redirect(url_for("site.admin_dashboard"))
+
+
+@site.post("/admin/reservations/<int:reservation_id>/edit")
+@login_required
+def admin_edit_reservation(reservation_id: int):
+    if not _is_admin():
+        return "<h1>Not found</h1>", 404
+    booking = Reservation.query.get_or_404(reservation_id)
+    try:
+        new_party = int(request.form.get("party_size", booking.party_size))
+    except ValueError:
+        new_party = booking.party_size
+    if not (1 <= new_party <= MAX_PARTY_SIZE):
+        flash(f"Party size must be between 1 and {MAX_PARTY_SIZE}.", "error")
+        return redirect(url_for("site.admin_dashboard"))
+    new_time = request.form.get("service_time", booking.service_time).strip()
+    if new_time not in SLOT_TIMES:
+        flash("Please choose a valid dining time.", "error")
+        return redirect(url_for("site.admin_dashboard"))
+    phone_raw = request.form.get("phone", "").strip()
+    if phone_raw:
+        try:
+            booking.phone = normalise_phone(phone_raw, request.form.get("country_code", "+91"))
+        except ReservationError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("site.admin_dashboard"))
+    booking.party_size = new_party
+    booking.service_time = new_time
+    db.session.commit()
+    flash(f"Updated reservation {booking.confirmation_code}.", "success")
+    return redirect(url_for("site.admin_dashboard"))
+
+
+@site.post("/admin/reservations/<int:reservation_id>/delete")
+@login_required
+def admin_delete_reservation(reservation_id: int):
+    if not _is_admin():
+        return "<h1>Not found</h1>", 404
+    booking = Reservation.query.get_or_404(reservation_id)
+    if booking.status == "confirmed":
+        cancel_reservation(booking, owner_id=None)
+    code = booking.confirmation_code
+    db.session.delete(booking)
+    db.session.commit()
+    flash(f"Deleted reservation {code}.", "success")
     return redirect(url_for("site.admin_dashboard"))
 
 
