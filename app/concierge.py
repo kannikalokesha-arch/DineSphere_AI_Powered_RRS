@@ -75,6 +75,11 @@ def extract_booking_draft(message: str) -> dict[str, str | int]:
             if candidate in SLOT_TIMES:
                 draft["time"] = candidate
 
+    # Phone number (10 digits)
+    phone_match = re.search(r"\b(\d{10})\b", re.sub(r"[\s-]+", "", message))
+    if phone_match:
+        draft["phone"] = phone_match.group(1)
+
     # Seating / special request hints
     hints = []
     for kw in ("indoor", "outdoor", "patio", "window", "quiet", "booth", "birthday", "anniversary"):
@@ -107,10 +112,12 @@ def _provider() -> str:
     return "groq" if has_groq else ("gemini" if has_gemini else "fallback")
 
 
-def _call_provider(provider: str, message: str, timeout: int, guest_name: str = "") -> str:
+def _call_provider(provider: str, message: str, timeout: int, guest_name: str = "", context_note: str = "") -> str:
     system_prompt = SYSTEM_PROMPT
     if guest_name:
         system_prompt += f" The signed-in guest's registered full name is {guest_name}. Address them by this exact name when appropriate."
+    if context_note:
+        system_prompt += f" Verified DineSphere data: {context_note}"
     if provider == "groq":
         response = requests.post(
             f"{current_app.config['GROQ_API_BASE']}/chat/completions",
@@ -135,7 +142,7 @@ def _call_provider(provider: str, message: str, timeout: int, guest_name: str = 
     return content
 
 
-def concierge_reply(message: str, guest_name: str = "") -> tuple[str, str]:
+def concierge_reply(message: str, guest_name: str = "", context_note: str = "") -> tuple[str, str]:
     preference = current_app.config["AI_PROVIDER"]
     if preference == "disabled":
         return _fallback(message), "demo"
@@ -154,7 +161,7 @@ def concierge_reply(message: str, guest_name: str = "") -> tuple[str, str]:
     timeout = current_app.config["AI_REQUEST_TIMEOUT_SECONDS"]
     for provider in order:
         try:
-            return _call_provider(provider, message, timeout, guest_name=guest_name), provider
+            return _call_provider(provider, message, timeout, guest_name=guest_name, context_note=context_note), provider
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
             current_app.logger.warning("Concierge provider %s failed (%s).", provider, type(exc).__name__)
     return "The AI concierge is temporarily unavailable. Please try again in a moment, or use the reservation page directly.", "unavailable"

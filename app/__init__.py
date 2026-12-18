@@ -50,6 +50,9 @@ def create_app(test_config: dict | None = None) -> Flask:
         return db.session.get(User, int(user_id))
 
     from app.routes import site
+    from app.services import format_phone_display, format_time_12h
+    app.jinja_env.filters["time12"] = format_time_12h
+    app.jinja_env.filters["phone_fmt"] = format_phone_display
     app.register_blueprint(site)
 
     @app.after_request

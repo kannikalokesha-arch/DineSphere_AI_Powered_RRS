@@ -11,9 +11,10 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from app.ai_tools import classify_customer_intent, get_booking_availability, get_customer_reservations, get_restaurant_hours
 from app.concierge import concierge_reply, extract_booking_draft
 from app.extensions import db, limiter
-from app.models import Reservation, User
+from app.models import AuditLog, FinancialRecord, PageVisit, Reservation, User
 from app.services import (
     MAX_ADVANCE_DAYS, MAX_PARTY_SIZE, SLOT_TIMES, ReservationError,
     SlotUnavailable, business_today, cancel_reservation, create_reservation, format_time_12h, normalise_phone, validate_booking,
@@ -160,7 +161,54 @@ def dashboard():
         Reservation.query.filter_by(user_id=current_user.id)
         .order_by(Reservation.service_date.desc(), Reservation.service_time.desc()).limit(50).all()
     )
-    return render_template("dashboard.html", bookings=bookings, today=business_today())
+    activities = (
+        AuditLog.query.filter_by(user_id=current_user.id)
+        .order_by(AuditLog.created_at.desc()).limit(10).all()
+    )
+    return render_template("dashboard.html", bookings=bookings, activities=activities, today=business_today())
+
+
+@site.post("/profile")
+@login_required
+def update_profile():
+    full_name = " ".join(request.form.get("full_name", "").split())[:120]
+    phone_raw = request.form.get("phone", "")[:24]
+    if not full_name:
+        flash("Please enter your full name.", "error")
+        return redirect(url_for("site.dashboard"))
+    try:
+        phone = normalise_phone(phone_raw, request.form.get("country_code", "+91"))
+    except ReservationError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("site.dashboard"))
+    current_user.full_name = full_name
+    current_user.phone = phone
+    db.session.commit()
+    flash("Your profile has been updated.", "success")
+    return redirect(url_for("site.dashboard"))
+
+
+@site.post("/admin/finance")
+@login_required
+def add_financial_record():
+    if not _is_admin():
+        return "<h1>Not found</h1>", 404
+    try:
+        amount_cents = int(float(request.form.get("amount", "0")) * 100)
+    except ValueError:
+        amount_cents = 0
+    if amount_cents <= 0:
+        flash("Enter a positive amount.", "error")
+        return redirect(url_for("site.admin_dashboard"))
+    record_type = request.form.get("record_type", "sale").strip().lower()
+    if record_type not in {"sale", "refund", "expense"}:
+        record_type = "sale"
+    notes = " ".join(request.form.get("notes", "").split())[:200]
+    record = FinancialRecord(record_type=record_type, amount_cents=amount_cents, currency="INR", status="paid", notes=notes)
+    db.session.add(record)
+    db.session.commit()
+    flash("Financial record saved.", "success")
+    return redirect(url_for("site.admin_dashboard"))
 
 
 @site.route("/reserve", methods=["GET", "POST"])
@@ -241,19 +289,62 @@ def cancel_booking(reservation_id: int):
     return redirect(url_for("site.admin_dashboard") if _is_admin() else url_for("site.dashboard"))
 
 
+@site.get("/admin/export.csv")
+@login_required
+def admin_export_csv():
+    if not _is_admin():
+        return "<h1>Not found</h1>", 404
+    import csv
+    import io
+    from flask import Response
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Confirmation Code", "Date", "Time", "Guests", "Phone", "Status"])
+    for r in Reservation.query.order_by(Reservation.service_date.desc()).all():
+        writer.writerow([r.confirmation_code, r.service_date.isoformat(), r.service_time, r.party_size, r.phone, r.status])
+    return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=reservations.csv"})
+
+
 @site.get("/admin")
 @login_required
 def admin_dashboard():
     if not _is_admin():
         return "<h1>Not found</h1>", 404
+    from sqlalchemy import func
     recent = Reservation.query.order_by(Reservation.created_at.desc()).limit(12).all()
+    q = request.args.get("q", "").strip()[:120]
+    cust_query = User.query.filter_by(role="guest")
+    if q:
+        cust_query = cust_query.filter((User.full_name.ilike(f"%{q}%")) | (User.email.ilike(f"%{q}%")))
+    customers = cust_query.order_by(User.created_at.desc()).limit(25).all()
     totals = {
         "all": Reservation.query.count(),
         "confirmed": Reservation.query.filter_by(status="confirmed").count(),
         "cancelled": Reservation.query.filter_by(status="cancelled").count(),
         "guests": User.query.count(),
     }
-    return render_template("admin.html", recent=recent, totals=totals)
+    visitor_stats = {
+        "page_visits": PageVisit.query.count(),
+        "unique_visitors": db.session.query(func.count(func.distinct(PageVisit.visitor_token))).scalar() or 0,
+        "registered_customers": User.query.filter_by(role="guest").count(),
+    }
+    fin_rows = FinancialRecord.query.order_by(FinancialRecord.created_at.desc()).limit(20).all()
+    sales = sum(r.amount_cents for r in fin_rows if r.record_type == "sale") / 100
+    refunds = sum(r.amount_cents for r in fin_rows if r.record_type == "refund") / 100
+    expenses = sum(r.amount_cents for r in fin_rows if r.record_type == "expense") / 100
+    finance_summary = {"sales": sales, "refunds": refunds, "expenses": expenses, "profit": sales - refunds - expenses}
+    audit_logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(15).all()
+    return render_template(
+        "admin.html",
+        recent=recent,
+        totals=totals,
+        visitor_stats=visitor_stats,
+        finance_summary=finance_summary,
+        fin_rows=fin_rows,
+        customers=customers,
+        q=q,
+        audit_logs=audit_logs,
+    )
 
 
 @site.get("/admin/analytics.json")
@@ -297,6 +388,18 @@ def concierge_api():
     if not isinstance(message, str) or not message.strip() or len(message.strip()) > 800:
         return jsonify(error="Ask a question of 1–800 characters."), 400
     guest_name = current_user.full_name if current_user.is_authenticated and current_user.full_name else ""
-    answer, mode = concierge_reply(message.strip(), guest_name=guest_name)
+    intent = classify_customer_intent(message.strip())
+    context_note = ""
+    if intent == "list_reservations" and current_user.is_authenticated:
+        res_list = get_customer_reservations(current_user.id)
+        context_note = f"Customer reservations: {res_list[:5]}" if res_list else "Customer has no reservations."
+    elif intent == "restaurant_hours":
+        context_note = f"Restaurant hours: {get_restaurant_hours()}"
+    elif intent == "check_availability":
+        draft_check = extract_booking_draft(message.strip())
+        if "reservation_date" in draft_check:
+            avail = get_booking_availability(date.fromisoformat(str(draft_check["reservation_date"])), int(draft_check.get("party_size", 2)))
+            context_note = f"Available slots on {draft_check['reservation_date']}: {[s['time_12'] for s in avail[:6]]}"
+    answer, mode = concierge_reply(message.strip(), guest_name=guest_name, context_note=context_note)
     draft = extract_booking_draft(message.strip())
     return jsonify(reply=answer, mode=mode, booking_draft=draft)

@@ -1,0 +1,1563 @@
+# DINESPHERE — COMPLETE ARCHITECTURE ENHANCEMENT AND IMPLEMENTATION REQUIREMENTS
+
+## PROJECT TITLE
+DineSphere — AI-Powered Restaurant Reservation and Management Platform
+
+## PRIMARY OBJECTIVE
+
+I want to upgrade my existing DineSphere project into a complete AI-powered restaurant reservation and management platform.
+
+The existing application is already built using Python, Flask, Jinja2, HTML, CSS, vanilla JavaScript, SQLAlchemy and SQLite. It also has an optional AI concierge using Groq and Google Gemini, browser-based voice functionality, customer authentication, reservation management, admin functionality and an AWS EC2 deployment architecture.
+
+I do NOT want to rebuild the application from scratch.
+
+I want you to carefully examine the existing source code and enhance its architecture by integrating the new features described in this document.
+
+The upgraded application must have:
+- A functional AI voice and text agent.
+- An authenticated customer dashboard.
+- Complete customer profile management.
+- An advanced animated admin dashboard.
+- Visitor analytics and customer analytics.
+- Real financial management with revenue, expenses and profit calculations.
+- Secure backend functions for every operation.
+- A modular and maintainable folder structure.
+- Reliable database migrations.
+- Full compatibility with the existing AWS EC2 deployment.
+
+The application must be genuinely functional. Do not create buttons that do nothing, fake analytics, simulated financial results, placeholder backend functions or AI responses that claim to perform actions without actually performing them.
+
+---
+
+# 1. EXISTING ARCHITECTURE — MUST BE PRESERVED
+
+The current DineSphere application has the following architecture.
+
+### Frontend
+- Flask Jinja2 templates.
+- HTML5 and CSS3.
+- Vanilla JavaScript.
+- site.css and site.js.
+- admin.js.
+- Browser Web Speech API.
+- No mandatory frontend build process.
+- No unnecessary JavaScript CDN dependencies.
+
+### Backend
+- Python and Flask.
+- Application factory: app/__init__.py.
+- Routes: app/routes.py.
+- Business logic: app/services.py.
+- AI concierge: app/concierge.py.
+- Configuration: config.py.
+- WSGI entry point: wsgi.py.
+
+### Existing functionality
+- Customer signup.
+- Customer login and logout.
+- Password hashing using Werkzeug scrypt.
+- Reservation creation.
+- Reservation cancellation.
+- Customer reservation dashboard.
+- Admin dashboard.
+- Restaurant information.
+- Dynamic 30-minute booking slots from 09:00 to 22:00.
+- Party-size and cover-capacity validation.
+- Atomic SQLite booking transactions.
+- Booking idempotency using request keys.
+- AI concierge with Groq and Gemini provider fallback.
+- Browser-based voice input and speech output.
+- CSRF protection.
+- Flask-Login.
+- Flask-Limiter.
+- Security headers.
+- SQLite persistence.
+
+### Existing database
+The current database contains the following main entities:
+
+1. User
+2. SlotInventory
+3. Reservation
+
+Existing relationships, columns, constraints, indexes and customer records must be preserved.
+
+### Existing deployment
+- AWS EC2 Ubuntu 24.04 LTS.
+- SQLite database on persistent EBS storage.
+- Gunicorn.
+- systemd service.
+- Nginx reverse proxy.
+- Existing environment variables.
+- Existing backup script.
+
+IMPORTANT:
+Do not delete, reset, replace, recreate or overwrite the existing SQLite database.
+
+Do not remove existing functionality while introducing new functionality.
+
+Before changing anything, inspect the entire project and document the current implementation.
+
+---
+
+# 2. NEW SYSTEM ARCHITECTURE
+
+Transform DineSphere into a modular, AI-powered restaurant management platform.
+
+The upgraded architecture should contain the following major modules:
+
+1. Authentication and Authorization Module.
+2. Customer Account Management Module.
+3. Customer Dashboard Module.
+4. Reservation Management Module.
+5. AI Text and Voice Agent Module.
+6. AI Tool Execution and Backend Services Module.
+7. Admin Dashboard Module.
+8. Customer Management Module.
+9. Visitor Analytics Module.
+10. Financial Management Module.
+11. Notification Module.
+12. Activity and Audit Logging Module.
+13. Reporting and Data Export Module.
+14. Database and Migration Module.
+15. Security and Monitoring Module.
+
+Each module must have clearly defined responsibilities.
+
+Keep the existing Flask application architecture wherever practical. Introduce additional blueprints, services, models and templates in a structured manner.
+
+Do not unnecessarily move existing files or break their imports.
+
+---
+
+# 3. AI VOICE AND TEXT AGENT
+
+This is one of the most important features.
+
+Upgrade the existing AI concierge into an action-performing restaurant assistant.
+
+The assistant must support both text and voice interaction.
+
+It must be able to understand natural-language requests and execute authorized backend operations.
+
+### 3.1 Customer requests supported
+
+The customer should be able to ask:
+
+- What is my name?
+- What email address is registered with my account?
+- What phone number is registered?
+- Change my name.
+- Update my email address.
+- Change my phone number.
+- Show my upcoming reservations.
+- Show my previous reservations.
+- Show my cancelled reservations.
+- What is my next reservation?
+- Show the details of my reservation.
+- Change my reservation date.
+- Change my reservation time.
+- Change the number of guests.
+- Cancel my reservation.
+- Show available booking slots.
+- What are the restaurant's opening hours?
+- What is the restaurant's location?
+- What are the restaurant's facilities?
+- What is the restaurant's menu information, if available?
+- How do I contact the restaurant?
+
+The assistant must answer based on actual application data.
+
+It must not invent reservation information, customer details, restaurant information or availability.
+
+### 3.2 Profile management through AI
+
+The AI must support:
+
+- Updating the customer's full name.
+- Updating the customer's email address.
+- Updating the customer's phone number.
+- Retrieving current profile details.
+- Confirming successful updates.
+
+Validation requirements:
+
+- Name cannot be empty.
+- Email must have a valid format.
+- Email must not conflict with another registered account.
+- Phone number must follow the existing supported international phone validation rules.
+- Email changes must use a verification workflow when email delivery is configured.
+- If verification is not configured, explain the limitation and do not silently treat an unverified email as verified.
+- Sensitive account changes may require password re-authentication.
+
+### 3.3 Reservation management through AI
+
+The AI must support:
+
+- Retrieving reservations.
+- Retrieving reservation details.
+- Modifying an existing reservation.
+- Cancelling an existing reservation.
+- Retrieving reservation history.
+- Checking available slots.
+
+Reservation modifications must use the existing booking and capacity validation services.
+
+Never allow AI to bypass:
+- Cover-capacity checks.
+- Reservation ownership checks.
+- Booking date and time validation.
+- Existing cancellation rules.
+- Idempotency protections.
+- Database transaction rules.
+
+Before modifying or cancelling a reservation, the assistant must clearly summarize the intended action and request confirmation.
+
+Example:
+
+Customer: "Cancel my reservation for tomorrow."
+
+Assistant: "I found your reservation for tomorrow. Would you like me to cancel it?"
+
+Customer: "Yes."
+
+Assistant: "Your reservation has been cancelled successfully."
+
+The backend must actually perform the cancellation before the assistant reports success.
+
+### 3.4 Voice interaction
+
+Use the existing browser Web Speech API.
+
+Implement:
+
+- SpeechRecognition for voice input.
+- speechSynthesis for spoken responses.
+- Start and stop microphone controls.
+- Listening animation.
+- Processing animation.
+- Speaking animation.
+- Error feedback.
+- Microphone permission handling.
+- Browser compatibility checks.
+- Text input fallback.
+- Stop-speaking functionality.
+
+Preserve the existing voice-session state machine:
+
+IDLE → GREETING → LISTENING → PROCESSING → SPEAKING
+
+Add appropriate error and recovery states.
+
+IMPORTANT:
+Prevent the assistant from hearing its own spoken response.
+
+Stop or pause recognition during speech synthesis, and resume only when appropriate.
+
+Do not introduce infinite recognition loops, duplicate speech, repeated API calls or accidental repeated reservations.
+
+Voice functionality must degrade gracefully when browser speech recognition is unavailable.
+
+### 3.5 AI architecture
+
+Use the following execution flow:
+
+Browser voice/text input
+        ↓
+Flask AI endpoint
+        ↓
+Authentication and customer context
+        ↓
+AI intent understanding
+        ↓
+Backend tool selection
+        ↓
+Permission and input validation
+        ↓
+Backend service execution
+        ↓
+Database transaction
+        ↓
+Structured execution result
+        ↓
+AI response generation
+        ↓
+Browser text and voice response
+
+Continue using Groq and Google Gemini integrations where compatible.
+
+Preserve provider fallback and existing configuration.
+
+API keys must remain exclusively on the server.
+
+The AI must NEVER:
+- Execute arbitrary SQL.
+- Execute arbitrary Python.
+- Access unrestricted filesystem operations.
+- Directly modify the database outside approved backend services.
+- Change another customer's information.
+- Bypass authentication.
+- Bypass role authorization.
+- Claim that an operation succeeded when it failed.
+- Invent successful tool execution results.
+
+Use an allowlisted backend tool registry.
+
+Each tool must have a defined name, description, validated input schema, permission requirements and execution function.
+
+---
+
+# 4. REQUIRED BACKEND FUNCTIONS FOR THE AI AGENT
+
+Create a dedicated service/tool layer for AI operations.
+
+Use the following backend function names or equivalent clearly documented names.
+
+### Customer profile functions
+
+1. get_customer_profile(user_id)
+   - Retrieve the authenticated customer's profile.
+
+2. update_customer_name(user_id, full_name)
+   - Validate and update the customer's name.
+
+3. update_customer_email(user_id, new_email)
+   - Validate uniqueness and initiate verification where configured.
+
+4. update_customer_phone(user_id, phone)
+   - Validate and update the phone number.
+
+### Reservation functions
+
+5. get_customer_reservations(user_id, status=None)
+   - Retrieve the customer's reservations.
+
+6. get_reservation_details(user_id, reservation_id)
+   - Retrieve a reservation only if it belongs to the authenticated customer.
+
+7. modify_reservation(user_id, reservation_id, changes)
+   - Modify an authorized reservation using existing validation and capacity services.
+
+8. cancel_reservation(user_id, reservation_id)
+   - Cancel an authorized reservation using existing cancellation logic.
+
+9. get_reservation_history(user_id)
+   - Retrieve reservation history.
+
+10. get_booking_availability(service_date, party_size)
+    - Retrieve actual available booking slots.
+
+### Restaurant information functions
+
+11. get_restaurant_information(topic=None)
+    - Return actual configured restaurant information.
+
+12. get_restaurant_hours()
+    - Return opening and closing hours.
+
+13. get_restaurant_contact()
+    - Return configured restaurant contact information.
+
+### AI execution functions
+
+14. classify_customer_intent(message)
+    - Identify the customer's intended operation.
+
+15. select_allowed_tool(intent)
+    - Select an approved tool from the allowlist.
+
+16. validate_tool_arguments(tool_name, arguments)
+    - Validate inputs before execution.
+
+17. execute_customer_tool(user_id, tool_name, arguments)
+    - Execute an approved tool under authenticated customer permissions.
+
+18. save_conversation(user_id, conversation_data)
+    - Save conversation information.
+
+19. get_conversation_history(user_id)
+    - Retrieve only the customer's own conversation history.
+
+20. record_ai_action(user_id, action, result)
+    - Record an auditable record of important AI actions.
+
+These functions must be implemented in the appropriate service modules and connected to actual database operations.
+
+Do not create empty function definitions or return hardcoded success responses.
+
+All functions must return predictable structured results, including success/failure status, appropriate messages and relevant data without exposing sensitive information.
+
+Example structure:
+
+{
+    "success": true,
+    "message": "Reservation cancelled successfully.",
+    "data": {}
+}
+
+Use suitable HTTP status codes at API boundaries.
+
+For destructive or sensitive actions, require explicit confirmation and validate the confirmation on the server side. Do not rely only on a frontend confirmation flag.
+
+---
+
+# 5. CUSTOMER DASHBOARD
+
+Create a separate, modern, authenticated customer dashboard.
+
+The dashboard must be distinct from the admin dashboard.
+
+After login, customers should be able to access their personal account area.
+
+### Dashboard sections
+
+1. Overview.
+2. My Profile.
+3. Upcoming Reservations.
+4. Reservation History.
+5. Cancelled Reservations.
+6. Account Settings.
+7. AI Assistant.
+8. Notifications.
+9. Account Activity.
+10. Preferences.
+
+### Overview
+
+Display:
+
+- Welcome message.
+- Customer name.
+- Upcoming reservation.
+- Number of upcoming reservations.
+- Reservation history summary.
+- Recent account activity.
+- Quick reservation action.
+- Quick access to the AI assistant.
+
+### Profile
+
+Allow customers to:
+
+- View full name.
+- Edit full name.
+- View email.
+- Update email through verification where configured.
+- View phone number.
+- Edit phone number.
+- Update profile information.
+- View account creation date.
+
+### Reservations
+
+Display:
+
+- Confirmation code.
+- Date.
+- Time.
+- Party size.
+- Status.
+- Special requests.
+- Booking creation date.
+
+Provide suitable actions:
+
+- View details.
+- Modify reservation.
+- Cancel reservation.
+
+Show upcoming, completed and cancelled reservations separately.
+
+### Account settings
+
+Provide:
+
+- Password change.
+- Notification preferences.
+- Theme preferences.
+- Account security information.
+- Logout.
+
+Password changes must require appropriate current-password verification.
+
+### AI assistant
+
+Integrate the same authenticated AI assistant into the customer dashboard.
+
+Conversation history must be linked to the logged-in customer.
+
+A customer must never be able to access another customer's conversation history.
+
+### Account activity
+
+Show relevant customer actions, such as:
+
+- Successful login.
+- Profile updates.
+- Reservation creation.
+- Reservation modification.
+- Reservation cancellation.
+- Password changes.
+
+Do not expose internal security information or sensitive credentials.
+
+---
+
+# 6. ADVANCED ADMIN DASHBOARD
+
+Upgrade the existing admin dashboard into a professional restaurant management and analytics interface.
+
+The admin dashboard must provide actual database-backed information.
+
+### Main sections
+
+1. Overview.
+2. Customer Management.
+3. Reservation Management.
+4. Visitor Analytics.
+5. Revenue Analytics.
+6. Expense Management.
+7. Profit Analytics.
+8. Activity Logs.
+9. Reports and Exports.
+10. Restaurant Information and Settings.
+
+### 6.1 Admin overview
+
+Display:
+
+- Total registered customers.
+- Total reservations.
+- Upcoming reservations.
+- Completed reservations.
+- Cancelled reservations.
+- Today's reservations.
+- Website visits.
+- Unique visitors.
+- Revenue recorded.
+- Expenses recorded.
+- Calculated profit, when sufficient financial records exist.
+
+All metrics must be calculated from actual stored data.
+
+Do not use random numbers or hardcoded sample values in production.
+
+If there is no data, display an appropriate empty state such as "No financial records available."
+
+### 6.2 Customer management
+
+The administrator must be able to:
+
+- View registered customers.
+- Search customers.
+- Filter customers.
+- Sort customers.
+- View customer profiles.
+- View customer reservation history.
+- View registration date.
+- View customer activity summaries.
+- Paginate customer records.
+
+Protect customer information.
+
+Never display password hashes, API keys, session tokens or other sensitive credentials.
+
+Do not allow unauthorized administrators or ordinary customers to access these operations.
+
+### 6.3 Reservation management
+
+Allow administrators to:
+
+- View all reservations.
+- Search by confirmation code.
+- Search by customer.
+- Filter by reservation date.
+- Filter by status.
+- View reservation details.
+- Review cancellations.
+- Monitor booking capacity.
+
+Any admin modification or cancellation must be validated and recorded in the audit log.
+
+### 6.4 Visitor analytics
+
+Implement privacy-conscious visitor analytics.
+
+Clearly distinguish:
+
+A. Total page visits.
+B. Unique visitors.
+C. Registered customers.
+D. Actual reservations.
+
+These are different measurements and must never be treated as interchangeable.
+
+Track suitable events such as:
+
+- Homepage visits.
+- Reservation page visits.
+- Login page visits.
+- Signup page visits.
+- Dashboard visits, where appropriate.
+
+Use privacy-conscious visitor identifiers, reasonable retention periods and aggregate reporting.
+
+Do not collect unnecessary personal data, browser fingerprints or sensitive information.
+
+Where appropriate, exclude known bots, admin traffic and static assets from analytics.
+
+Show analytics by:
+
+- Today.
+- Last 7 days.
+- Last 30 days.
+- Monthly.
+- Yearly.
+- Custom date range.
+
+Display:
+
+- Total visits.
+- Unique visitors.
+- New registrations.
+- Reservation conversion rate.
+- Daily visit trends.
+- Monthly visit trends.
+- Popular pages.
+
+Define every metric clearly.
+
+For example:
+
+Reservation conversion rate =
+Number of reservations / Number of eligible unique visitors × 100
+
+Document the chosen attribution and counting rules.
+
+Avoid counting a single page refresh as a new unique visitor.
+
+### 6.5 Financial management
+
+Create a real financial management module.
+
+The administrator must be able to record actual:
+
+- Sales.
+- Payments.
+- Refunds.
+- Expenses.
+
+Expense categories may include:
+
+- Food and ingredients.
+- Staff costs.
+- Rent.
+- Electricity.
+- Maintenance.
+- Marketing.
+- Other expenses.
+
+Provide forms to add, edit and view financial records.
+
+Every financial record must include appropriate fields, validation, timestamps and the administrator responsible for the entry.
+
+Use an appropriate decimal or integer minor-unit representation for money. Avoid floating-point arithmetic for financial calculations.
+
+### Financial calculations
+
+Revenue must come from recorded sales or payment records.
+
+Expenses must come from actual recorded expense entries.
+
+Profit must be calculated using:
+
+Net Profit = Recognized Revenue - Recognized Expenses
+
+Refunds and payment reversals must be accounted for according to a documented financial rule.
+
+Do not calculate revenue by multiplying reservations by an assumed average booking value.
+
+Do not infer expenses or profit from reservation counts.
+
+If no financial records exist, display:
+
+"No financial data available. Add sales and expense records to view financial analytics."
+
+Provide:
+
+- Daily revenue.
+- Weekly revenue.
+- Monthly revenue.
+- Yearly revenue.
+- Daily expenses.
+- Monthly expenses.
+- Profit trends.
+- Revenue versus expenses.
+- Financial record history.
+
+Allow administrators to filter by date range and export financial reports.
+
+Clearly distinguish recorded sales, payments collected and recognized revenue. Do not count the same transaction twice.
+
+---
+
+# 7. REQUIRED DATABASE MODELS
+
+Inspect existing models before adding anything.
+
+Preserve the existing User, Reservation and SlotInventory models and their existing data.
+
+Extend models carefully through database migrations.
+
+Add the following models where appropriate:
+
+### UserPreference
+- id
+- user_id
+- theme
+- notification_preferences
+- created_at
+- updated_at
+
+### AccountActivity
+- id
+- user_id
+- activity_type
+- description
+- created_at
+
+### Conversation
+- id
+- user_id
+- title
+- created_at
+- updated_at
+
+### ConversationMessage
+- id
+- conversation_id
+- role
+- content
+- created_at
+
+### Notification
+- id
+- user_id
+- title
+- message
+- notification_type
+- is_read
+- created_at
+
+### VisitorAnalytics
+- id
+- visitor_identifier
+- session_identifier
+- page_path
+- event_type
+- user_id (nullable)
+- created_at
+
+Use privacy-conscious identifiers and avoid storing unnecessary personal information.
+
+### PaymentRecord
+- id
+- reservation_id (nullable where appropriate)
+- amount
+- currency
+- payment_status
+- payment_reference
+- payment_method
+- transaction_type
+- recorded_at
+- created_by
+
+Do not store card numbers, CVV values or other payment credentials.
+
+### ExpenseRecord
+- id
+- category
+- description
+- amount
+- currency
+- expense_date
+- created_at
+- updated_at
+- created_by
+
+### AdminAuditLog
+- id
+- admin_user_id
+- action
+- target_type
+- target_id
+- description
+- created_at
+
+### EmailVerification
+- id
+- user_id
+- new_email
+- token_hash
+- expires_at
+- verified_at
+- created_at
+
+Use secure token handling, expiry and single-use verification.
+
+Add additional fields or models only when justified by the existing code and actual requirements.
+
+### Database rules
+
+- Use SQLAlchemy models and relationships.
+- Add appropriate indexes.
+- Add uniqueness constraints where needed.
+- Add foreign keys.
+- Add validation.
+- Use transactions for related database changes.
+- Avoid N+1 query problems.
+- Use pagination for large datasets.
+- Preserve SQLite compatibility.
+- Use safe migrations.
+- Do not recreate existing tables unnecessarily.
+
+Do not create duplicate models or duplicate database tables for functionality that already exists.
+
+---
+
+# 8. REQUIRED BACKEND SERVICES AND FUNCTIONS
+
+Organize backend logic into reusable services.
+
+Suggested services and important functions:
+
+### Customer service
+- get_customer_by_id()
+- get_customer_profile()
+- update_customer_profile()
+- update_customer_email()
+- update_customer_phone()
+- change_customer_password()
+- get_customer_activity()
+
+### Reservation service
+- create_reservation()
+- get_customer_reservations()
+- get_reservation_by_id()
+- modify_reservation()
+- cancel_reservation()
+- get_reservation_history()
+- get_available_slots()
+- validate_reservation_capacity()
+
+Reuse existing functions wherever possible.
+
+Do not duplicate booking capacity logic.
+
+### AI service
+- process_customer_message()
+- classify_customer_intent()
+- get_ai_provider()
+- generate_ai_response()
+- select_allowed_tool()
+- validate_tool_arguments()
+- execute_customer_tool()
+- save_conversation_message()
+- get_conversation_history()
+- record_ai_action()
+
+### Visitor analytics service
+- record_page_visit()
+- get_total_visits()
+- get_unique_visitors()
+- get_registration_metrics()
+- get_reservation_conversion()
+- get_daily_visitor_statistics()
+- get_monthly_visitor_statistics()
+- get_visitor_analytics()
+
+### Financial service
+- create_payment_record()
+- update_payment_record()
+- record_refund()
+- create_expense_record()
+- update_expense_record()
+- get_total_revenue()
+- get_total_expenses()
+- calculate_net_profit()
+- get_daily_financial_summary()
+- get_monthly_financial_summary()
+- get_yearly_financial_summary()
+
+### Admin service
+- get_admin_overview()
+- get_customer_statistics()
+- get_reservation_statistics()
+- get_recent_activity()
+- get_financial_overview()
+- get_visitor_overview()
+- export_admin_report()
+
+### Notification service
+- create_notification()
+- get_customer_notifications()
+- mark_notification_as_read()
+- update_notification_preferences()
+
+Every function must be implemented, validated and connected to the correct route or internal service.
+
+Use clear return types and predictable error handling.
+
+Do not use generic placeholder functions that always return success.
+
+---
+
+# 9. API AND ROUTE ARCHITECTURE
+
+Preserve existing routes and URL compatibility wherever possible.
+
+Organize new routes using Flask Blueprints.
+
+Suggested route groups:
+
+### Authentication
+- Existing signup, login and logout routes.
+- Password change.
+- Email verification.
+
+### Customer
+- /customer/dashboard
+- /customer/profile
+- /customer/profile/update
+- /customer/reservations
+- /customer/reservations/<id>
+- /customer/reservations/<id>/modify
+- /customer/reservations/<id>/cancel
+- /customer/settings
+- /customer/activity
+- /customer/notifications
+
+### AI
+- /api/concierge
+- /api/concierge/confirm
+- /api/concierge/conversations
+- /api/concierge/conversations/<id>
+
+### Admin
+- Existing /admin route.
+- /admin/customers
+- /admin/reservations
+- /admin/analytics/visitors
+- /admin/analytics/financial
+- /admin/finance/payments
+- /admin/finance/expenses
+- /admin/reports
+- /admin/activity
+
+### Analytics
+- /api/admin/analytics/overview
+- /api/admin/analytics/visitors
+- /api/admin/analytics/reservations
+- /api/admin/analytics/financial
+
+### Notifications
+- /api/notifications
+- /api/notifications/<id>/read
+
+These are proposed route names, not permission to create duplicate routes. Inspect the existing routing first and adapt the naming to the current application.
+
+Use appropriate HTTP methods:
+
+- GET for retrieving data.
+- POST for creating resources or requesting state changes.
+- PATCH or PUT for updates.
+- DELETE only where actual deletion is required and permitted.
+
+Validate all incoming JSON and form data.
+
+Protect all customer endpoints with authentication and ownership checks.
+
+Protect all admin endpoints with administrator authorization.
+
+Use CSRF protection for state-changing requests, including JSON endpoints.
+
+Do not expose private information in API responses.
+
+---
+
+# 10. FRONTEND AND USER EXPERIENCE
+
+Create a premium, modern and professional interface.
+
+The design should feel like a polished restaurant technology platform rather than a basic college project.
+
+### Visual direction
+
+Use the following suggested theme:
+
+- Deep navy: #101D2C
+- Dark blue-grey: #202A36
+- Gold: #D6AD60
+- Warm off-white: #F7F5F0
+- White: #FFFFFF
+
+Use:
+- Modern typography.
+- Consistent spacing.
+- Clear visual hierarchy.
+- Professional cards.
+- Rounded corners.
+- Subtle shadows.
+- Clean icons.
+- Responsive layouts.
+- Consistent buttons and form styles.
+
+### Animations
+
+Add tasteful animations:
+
+- Page transitions.
+- Dashboard card entrance.
+- Button hover effects.
+- Chart transitions.
+- AI assistant listening animation.
+- AI processing animation.
+- Voice speaking animation.
+- Loading skeletons.
+- Notification transitions.
+- Modal transitions.
+
+Do not use excessive animation.
+
+Respect prefers-reduced-motion.
+
+Do not make animations interfere with forms, voice controls or navigation.
+
+### Customer dashboard design
+
+Make the customer dashboard simple, clear and attractive.
+
+The customer should easily understand:
+
+- Their profile.
+- Their upcoming reservations.
+- Their reservation history.
+- Their account activity.
+- Their notifications.
+- Their AI assistant.
+
+### Admin dashboard design
+
+Create a separate admin interface with:
+
+- Sidebar navigation.
+- Top navigation.
+- Summary cards.
+- Interactive charts.
+- Search and filtering.
+- Data tables.
+- Date-range filters.
+- Financial forms.
+- Visitor analytics.
+- Recent activity panels.
+
+Charts must use actual backend data.
+
+If introducing a chart library, choose a maintained and compatible version. Do not make the application dependent on an unreliable external CDN.
+
+Provide useful empty states when no records exist.
+
+---
+
+# 11. SECURITY REQUIREMENTS
+
+Security must be considered throughout implementation.
+
+Preserve and strengthen existing security features.
+
+### Authentication
+- Continue using Flask-Login.
+- Use Werkzeug scrypt password hashing.
+- Validate authentication on protected routes.
+- Apply role-based authorization.
+- Re-authenticate for sensitive account changes where appropriate.
+
+### Authorization
+- Customers can only access their own profile, reservations, conversations and notifications.
+- Admin functionality must require an authorized admin account.
+- Never trust a user_id supplied by the browser when the authenticated identity is available server-side.
+- Prevent insecure direct object reference vulnerabilities.
+
+### CSRF and sessions
+- Preserve Flask-WTF CSRF protection.
+- Protect JSON state-changing endpoints.
+- Use secure session cookie settings in production.
+- Apply appropriate session expiration and logout behavior.
+
+### Input security
+- Validate every input.
+- Use SQLAlchemy parameterized operations.
+- Prevent SQL injection.
+- Prevent XSS.
+- Escape user-generated content.
+- Validate file uploads if any are introduced.
+- Prevent unsafe redirects.
+
+### AI security
+- Use a strict backend tool allowlist.
+- Validate tool arguments.
+- Check permissions before execution.
+- Prevent prompt injection from granting unauthorized access.
+- Do not expose secrets or private records in AI prompts.
+- Do not trust AI-generated arguments without server-side validation.
+- Require server-validated confirmation for sensitive actions.
+
+### Financial security
+- Only authorized admins can manage financial records.
+- Maintain an audit trail.
+- Prevent duplicate financial entries where transaction identifiers are available.
+- Validate amounts and currency.
+- Never expose payment credentials.
+
+### Secrets
+- Keep all API keys and SECRET_KEY in environment variables.
+- Never expose keys to JavaScript or templates.
+- Never commit .env.
+- Do not log secrets, password hashes, tokens or sensitive personal information.
+
+---
+
+# 12. PROJECT FOLDER STRUCTURE
+
+First inspect the current project structure.
+
+Then organize new functionality into a modular structure similar to the following, adapting it to the existing application rather than blindly moving files.
+
+dinesphere/
+│
+├── app/
+│   ├── __init__.py
+│   ├── extensions.py
+│   │
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── user.py
+│   │   ├── reservation.py
+│   │   ├── slot_inventory.py
+│   │   ├── analytics.py
+│   │   ├── finance.py
+│   │   ├── activity.py
+│   │   ├── conversation.py
+│   │   └── notification.py
+│   │
+│   ├── routes/
+│   │   ├── __init__.py
+│   │   ├── auth.py
+│   │   ├── customer.py
+│   │   ├── reservations.py
+│   │   ├── admin.py
+│   │   ├── analytics.py
+│   │   ├── finance.py
+│   │   ├── notifications.py
+│   │   └── ai.py
+│   │
+│   ├── services/
+│   │   ├── __init__.py
+│   │   ├── customer_service.py
+│   │   ├── reservation_service.py
+│   │   ├── analytics_service.py
+│   │   ├── finance_service.py
+│   │   ├── notification_service.py
+│   │   └── audit_service.py
+│   │
+│   ├── ai/
+│   │   ├── __init__.py
+│   │   ├── concierge.py
+│   │   ├── provider.py
+│   │   ├── tool_registry.py
+│   │   ├── tool_executor.py
+│   │   ├── intent_handler.py
+│   │   └── schemas.py
+│   │
+│   ├── templates/
+│   │   ├── auth/
+│   │   ├── customer/
+│   │   ├── admin/
+│   │   ├── components/
+│   │   └── existing templates
+│   │
+│   └── static/
+│       ├── css/
+│       ├── js/
+│       └── images/
+│
+├── migrations/
+├── deploy/
+├── scripts/
+├── tests/
+├── docs/
+│
+├── config.py
+├── wsgi.py
+├── requirements.txt
+├── .env.example
+├── .gitignore
+└── README.md
+
+IMPORTANT:
+This is a target logical structure. Do not move existing files unless necessary.
+
+Preserve backward compatibility with existing imports and deployment entry points.
+
+Do not create empty files merely to match this diagram.
+
+---
+
+# 13. DATABASE MIGRATION AND EXISTING DATA SAFETY
+
+This requirement is critical.
+
+Before making database changes:
+
+1. Inspect the current database configuration.
+2. Identify the actual SQLite database path.
+3. Inspect existing table definitions.
+4. Inspect existing SQLAlchemy models.
+5. Check the current Flask-Migrate configuration.
+6. Back up the database.
+7. Verify that the backup is readable.
+8. Create migration scripts.
+9. Test migrations on a copy of the database.
+10. Verify existing records after migration.
+
+Never use destructive operations such as:
+
+- Dropping existing tables.
+- Deleting existing customer records.
+- Resetting the database.
+- Replacing the SQLite database with a blank database.
+- Running db.create_all() as a substitute for proper migrations.
+- Deleting existing migration history.
+
+Preserve existing users, passwords, reservations, confirmation codes, booking history and slot inventory.
+
+Do not change existing schema fields unless necessary and justified.
+
+Use safe migration and rollback procedures.
+
+---
+
+# 14. TESTING REQUIREMENTS
+
+Do not declare the implementation complete simply because the pages load.
+
+Create and run tests for all important features.
+
+### Existing feature regression tests
+- Signup.
+- Login.
+- Logout.
+- Reservation creation.
+- Duplicate submission prevention.
+- Capacity validation.
+- Reservation cancellation.
+- Customer dashboard.
+- Admin access.
+- AI concierge fallback.
+
+### Customer dashboard tests
+- Profile retrieval.
+- Name update.
+- Email update and verification.
+- Phone update.
+- Password change.
+- Reservation history.
+- Conversation history isolation.
+- Notification access.
+
+### AI agent tests
+- Customer profile retrieval.
+- Profile update.
+- Reservation retrieval.
+- Reservation modification.
+- Reservation cancellation.
+- Booking availability.
+- Invalid tool arguments.
+- Unauthorized tool execution.
+- Unconfirmed sensitive actions.
+- Provider failures.
+- Voice fallback.
+- Duplicate action prevention.
+
+### Analytics tests
+- Page visit tracking.
+- Unique visitor counting.
+- Admin traffic exclusion where configured.
+- Date filtering.
+- Registration metrics.
+- Reservation conversion calculations.
+
+### Financial tests
+- Revenue calculation.
+- Expense calculation.
+- Profit calculation.
+- Refund handling.
+- Duplicate payment protection.
+- Empty financial data.
+- Date-range calculations.
+- Unauthorized financial access.
+
+### Security tests
+- Customer cannot access another customer's reservation.
+- Customer cannot access another customer's conversation.
+- Customer cannot access admin endpoints.
+- Invalid CSRF requests are rejected.
+- Invalid inputs are rejected.
+- AI cannot execute unapproved tools.
+- Secrets are not exposed.
+- Passwords are never returned by APIs.
+
+### Deployment tests
+- Gunicorn startup.
+- systemd service.
+- Nginx configuration.
+- Persistent SQLite path.
+- Environment variable loading.
+- Application startup after restart.
+- Backup script.
+- Migration compatibility.
+
+Fix all discovered issues before declaring a feature complete.
+
+Do not suppress exceptions just to make tests pass.
+
+---
+
+# 15. AWS EC2 DEPLOYMENT COMPATIBILITY
+
+The final application must continue working with the existing EC2 architecture.
+
+Target environment:
+
+- Ubuntu 24.04 LTS.
+- Python.
+- Flask.
+- Gunicorn.
+- systemd.
+- Nginx.
+- SQLite.
+- Persistent EBS storage.
+
+Preserve:
+
+- Existing service name.
+- Existing WSGI entry point.
+- Existing Nginx reverse proxy configuration.
+- Existing environment variable names unless a documented migration is required.
+- Existing database location.
+- Existing file permissions.
+- Existing non-root service account.
+
+Do not introduce unnecessary infrastructure.
+
+Provide:
+
+1. Database backup instructions.
+2. Dependency installation instructions.
+3. Migration commands.
+4. Environment variable updates.
+5. Gunicorn restart instructions.
+6. Nginx validation instructions.
+7. systemd service validation.
+8. Application health checks.
+9. Rollback instructions.
+
+Never run destructive deployment commands against the production database.
+
+---
+
+# 16. IMPLEMENTATION ORDER
+
+Do not attempt to implement every feature simultaneously.
+
+Follow this sequence.
+
+### Phase 1 — Project inspection
+
+- Inspect all project files.
+- Understand existing routes.
+- Understand current models.
+- Understand booking services.
+- Understand AI integration.
+- Understand frontend structure.
+- Understand deployment configuration.
+- Identify dependencies and compatibility risks.
+
+Produce:
+
+- research.md
+- architecture.md
+- implementation_plan.md
+- existing_features.md
+- database_migration_plan.md
+
+Do not modify application code during this inspection phase.
+
+### Phase 2 — Database and backend foundation
+
+- Design new models.
+- Implement safe migrations.
+- Add customer services.
+- Add reservation services only where existing functionality is insufficient.
+- Add audit logging.
+- Add notification services.
+- Add tests.
+
+### Phase 3 — Customer dashboard
+
+- Build customer routes.
+- Build customer templates.
+- Add profile editing.
+- Add reservation history.
+- Add account settings.
+- Add notifications.
+- Add account activity.
+- Test authorization.
+
+### Phase 4 — AI agent
+
+- Upgrade existing concierge.
+- Implement the tool registry.
+- Implement backend tool functions.
+- Add validation and permissions.
+- Add confirmation workflows.
+- Add conversation persistence.
+- Integrate voice and text.
+- Test actual tool execution.
+
+### Phase 5 — Admin dashboard
+
+- Improve admin interface.
+- Add customer management.
+- Add reservation management.
+- Add visitor analytics.
+- Add activity logs.
+- Add charts.
+
+### Phase 6 — Financial management
+
+- Add payment and sales records.
+- Add expense records.
+- Implement real financial calculations.
+- Add reports.
+- Test financial accuracy.
+
+### Phase 7 — UI and integration
+
+- Improve design.
+- Add subtle animations.
+- Improve responsive behavior.
+- Add loading and error states.
+- Integrate all modules.
+- Check existing functionality.
+
+### Phase 8 — Testing and deployment
+
+- Run all tests.
+- Fix regressions.
+- Test database migrations.
+- Verify backup and rollback.
+- Verify EC2 compatibility.
+- Prepare deployment instructions.
+
+---
+
+# 17. ENGINEERING RULES — STRICTLY FOLLOW
+
+1. Inspect before editing.
+2. Never assume the existing architecture without reading the source code.
+3. Do not rebuild the project from scratch.
+4. Do not delete working features.
+5. Do not replace the existing database.
+6. Do not create duplicate routes, models or services.
+7. Do not create placeholder backend functions.
+8. Do not use fake analytics or financial values.
+9. Do not hardcode successful AI action responses.
+10. Do not let AI execute arbitrary code or SQL.
+11. Do not expose API keys or credentials.
+12. Do not bypass existing booking validation.
+13. Do not use deprecated APIs or unmaintained dependencies.
+14. Check compatibility before adding packages.
+15. Avoid unnecessary dependencies.
+16. Maintain the existing server-rendered architecture unless a change is justified.
+17. Keep JavaScript dependency-light.
+18. Keep backend logic separate from route handlers.
+19. Use database transactions for related changes.
+20. Add appropriate validation and error handling.
+21. Use structured logging without exposing sensitive data.
+22. Test each implementation phase.
+23. Fix broken imports and circular dependencies.
+24. Preserve the current EC2 deployment configuration.
+25. Never claim that a feature works unless it has been tested.
+
+When an existing implementation differs from this specification, inspect it and choose the safest compatible solution. Document any necessary deviations.
+
+If a requirement cannot be implemented because an external service, credential or configuration is unavailable, implement a safe, clearly explained fallback where appropriate. Do not pretend the integration is complete.
+
+---
+
+# 18. FINAL DELIVERABLES
+
+At completion, provide:
+
+1. Updated complete DineSphere source code.
+2. Updated modular folder structure.
+3. New SQLAlchemy models.
+4. Database migration scripts.
+5. Functional AI text agent.
+6. Functional AI voice interaction.
+7. Backend AI tool registry and execution services.
+8. Customer dashboard.
+9. Customer profile management.
+10. Reservation management integration.
+11. Advanced admin dashboard.
+12. Visitor analytics.
+13. Financial management.
+14. Revenue, expense and profit reports.
+15. Notifications.
+16. Activity and audit logs.
+17. Automated tests.
+18. Updated requirements.txt.
+19. Updated .env.example.
+20. Updated README.md.
+21. Architecture documentation.
+22. Database migration documentation.
+23. EC2 deployment guide.
+24. Backup and rollback guide.
+
+At the end, produce a detailed implementation report showing:
+
+- What existed before.
+- What was added.
+- What was modified.
+- Which files were created.
+- Which files were modified.
+- Which database migrations were applied.
+- Which backend functions were implemented.
+- Which API routes were added.
+- Which tests were executed.
+- Which tests passed.
+- Which issues remain.
+- Whether deployment was actually verified.
+
+Do not report untested functionality as completed.
+
+## FINAL INSTRUCTION
+
+My goal is to transform the existing DineSphere application into a reliable, secure, fully integrated AI-powered restaurant reservation and management system.
+
+The final result should be professional, modular, scalable within the existing single-instance architecture, maintainable, responsive and suitable for an academic project demonstration and future real-world use.
+
+Prioritize correctness, data safety, backend functionality, security and integration over visual appearance.
+
+Build the system carefully, phase by phase, without breaking the existing application.

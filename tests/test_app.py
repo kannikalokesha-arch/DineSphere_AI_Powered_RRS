@@ -65,6 +65,39 @@ def reserve(client, *, request_key: str, party: int, date_value: str, time: str 
     }, follow_redirects=False)
 
 
+def test_profile_update_preserves_exact_name_capitalization(client, app):
+    make_user(app, "cap@example.com")
+    assert sign_in(client, "cap@example.com").status_code == 302
+    res = client.post("/profile", data={
+        "full_name": "KaVaNa Sharma",
+        "country_code": "+91",
+        "phone": "9876543210",
+    }, follow_redirects=False)
+    assert res.status_code == 302
+    with app.app_context():
+        u = User.query.filter_by(email="cap@example.com").one()
+        assert u.full_name == "KaVaNa Sharma"
+        assert u.phone == "+91 9876543210"
+
+
+def test_admin_finance_requires_admin_and_persists_records(client, app):
+    make_user(app, "guestfin@example.com")
+    assert sign_in(client, "guestfin@example.com").status_code == 302
+    blocked = client.post("/admin/finance", data={"record_type": "sale", "amount": "1500", "notes": "Table 4"})
+    assert blocked.status_code == 404
+
+    make_user(app, "adminfin@example.com", role="admin")
+    client.post("/logout")
+    assert sign_in(client, "adminfin@example.com").status_code == 302
+    ok = client.post("/admin/finance", data={"record_type": "sale", "amount": "1500", "notes": "Table 4"}, follow_redirects=False)
+    assert ok.status_code == 302
+    with app.app_context():
+        from app.models import FinancialRecord
+        rec = FinancialRecord.query.one()
+        assert rec.record_type == "sale"
+        assert rec.amount_cents == 150000
+
+
 def test_home_health_and_security_headers(client):
     home = client.get("/")
     assert home.status_code == 200

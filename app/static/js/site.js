@@ -41,7 +41,13 @@
   });
   const bookingForm = document.querySelector('#reservation-form');
   if (bookingForm) {
+    const savedDraft = JSON.parse(window.sessionStorage.getItem('dinesphere_booking_draft') || '{}');
+    ['reservation_date', 'time', 'party_size', 'phone', 'special_request'].forEach((key) => {
+      const el = bookingForm.querySelector(`#${key}`);
+      if (savedDraft[key] && el && !el.value) el.value = String(savedDraft[key]);
+    });
     bookingForm.addEventListener('submit', () => {
+      window.sessionStorage.removeItem('dinesphere_booking_draft');
       const button = document.querySelector('#booking-submit');
       if (button && bookingForm.reportValidity()) {
         button.disabled = true;
@@ -117,25 +123,33 @@
         ? 'Concierge · demo mode'
         : (data.mode === 'unavailable' ? 'Concierge · unavailable' : `Concierge · ${data.mode}`);
 
-      // Smart reservation autofill (only fills empty fields, never auto-submits)
-      if (data.booking_draft && bookingForm) {
-        const filled = [];
-        const map = {
-          reservation_date: '#reservation_date',
-          time: '#time',
-          party_size: '#party_size',
-          special_request: '#special_request',
-        };
-        Object.entries(map).forEach(([key, selector]) => {
-          const val = data.booking_draft[key];
-          const el = bookingForm.querySelector(selector);
-          if (val && el && !el.value) {
-            el.value = String(val);
-            filled.push(key.replace('_', ' '));
+      // Smart reservation autofill (persists draft across pages, only fills empty fields, never auto-submits)
+      if (data.booking_draft && Object.keys(data.booking_draft).length > 0) {
+        const prev = JSON.parse(window.sessionStorage.getItem('dinesphere_booking_draft') || '{}');
+        const merged = { ...prev, ...data.booking_draft };
+        window.sessionStorage.setItem('dinesphere_booking_draft', JSON.stringify(merged));
+        if (bookingForm) {
+          const filled = [];
+          const map = {
+            reservation_date: '#reservation_date',
+            time: '#time',
+            party_size: '#party_size',
+            phone: '#phone',
+            special_request: '#special_request',
+          };
+          Object.entries(map).forEach(([key, selector]) => {
+            const val = merged[key];
+            const el = bookingForm.querySelector(selector);
+            if (val && el && !el.value) {
+              el.value = String(val);
+              filled.push(key.replace('_', ' '));
+            }
+          });
+          if (filled.length > 0) {
+            addMessage(`Populated form fields: ${filled.join(', ')}. Please review and click Confirm when ready.`, 'assistant');
           }
-        });
-        if (filled.length > 0) {
-          addMessage(`Populated form fields: ${filled.join(', ')}. Please review and confirm when ready.`, 'assistant');
+        } else {
+          addMessage('I saved your booking details. Open "Find a table" (/reserve) to review and confirm.', 'assistant');
         }
       }
 

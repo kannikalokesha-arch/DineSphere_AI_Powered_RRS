@@ -24,6 +24,18 @@ def _generate_slots(open_hour: int = 9, close_hour: int = 22, interval_minutes: 
     return tuple(slots)
 
 
+def format_phone_display(phone: str) -> str:
+    cleaned = (phone or "").strip()
+    if not cleaned:
+        return "—"
+    if cleaned.startswith("+"):
+        return cleaned
+    digits = re.sub(r"\D", "", cleaned)
+    if len(digits) == 10:
+        return f"+91 {digits}"
+    return cleaned
+
+
 def format_time_12h(time_24: str) -> str:
     h_str, m_str = time_24.split(":", 1)
     hour = int(h_str)
