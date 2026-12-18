@@ -27,7 +27,7 @@
   <div class="section-head"><div><span class="eyebrow">CUSTOMERS</span><h2>Customer Directory</h2></div></div>
   <form method="get" action="{{ url_for('site.admin_dashboard') }}" class="form-row"><input name="q" type="search" value="{{ q|default('') }}" placeholder="Search by name or email"><button class="quiet-button" type="submit">Search</button></form>
   {% if customers %}
-  <ul class="booking-list">{% for c in customers %}<li class="booking-card"><div><strong style="white-space:nowrap;">{{ c.full_name or 'Guest' }}</strong><p>{{ c.email }}</p><p style="white-space:nowrap;">{{ c.phone|phone_fmt }}</p></div></li>{% endfor %}</ul>
+  <ul class="booking-list">{% for c in customers %}<li class="booking-card"><div style="display:block;"><strong style="display:block;white-space:nowrap;">{{ c.full_name or 'Guest' }}</strong><p style="display:block;margin:4px 0;">{{ c.email }}</p><p style="display:block;margin:0;white-space:nowrap;">{{ c.phone|phone_fmt }}</p></div></li>{% endfor %}</ul>
   {% else %}<p class="field-hint">No matching customers found.</p>{% endif %}
 </section>
 {% endblock %}
